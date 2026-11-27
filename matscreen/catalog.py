@@ -71,3 +71,102 @@ TIERS = {
 TILT_NAMES = ["Pm-3m", "P4/mbm", "I4/mcm", "Imma", "R-3c", "Pnma", "P21/n"]
 TILT_GLAZER = {"Pm-3m": "a0a0a0", "P4/mbm": "a0a0c+", "I4/mcm": "a0a0c-", "Imma": "a0b-b-", "R-3c": "a-a-a-",
                "Pnma": "a-a-c+ (GdFeO3)", "P21/n": "a-a-c+ + breathing"}
+
+
+def _p(label, default, lo, hi, step, unit=""):
+    return {"label": label, "default": default, "min": lo, "max": hi, "step": step, "unit": unit}
+
+
+# Pure-data plugin metadata mirror (no heavy imports) so the GUI can render params and columns.
+PLUGINS_META = {
+    "relax": {
+        "id": "relax",
+        "label": "Structure relaxation (positions + cell)",
+        "group": "Structure",
+        "needs": ["structure"],
+        "after": [],
+        "params": {
+            "fmax": _p("Force tolerance", 0.02, 0.001, 0.2, 0.005, "eV/Å"),
+            "steps": _p("Max steps", 500, 10, 2000, 50),
+            "keep_symmetry": _p("Keep symmetry (1 = yes)", 1, 0, 1, 1),
+            "relax_cell": _p("Relax cell (1 = yes)", 1, 0, 1, 1),
+        },
+        "outputs": {
+            "E_atom": ("Energy per atom", "eV/atom"),
+            "converged": ("Relaxation converged", ""),
+            "steps": ("Relaxation steps", ""),
+            "fmax": ("Residual max force", "eV/Å"),
+            "pressure_GPa": ("Hydrostatic pressure", "GPa"),
+            "relax_time_s": ("Relaxation wall time", "s"),
+            "a": ("Lattice parameter a", "Å"),
+            "b": ("Lattice parameter b", "Å"),
+            "c": ("Lattice parameter c", "Å"),
+            "alpha": ("Lattice angle alpha", "deg"),
+            "beta": ("Lattice angle beta", "deg"),
+            "gamma": ("Lattice angle gamma", "deg"),
+            "V_atom": ("Volume per atom", "Å³/atom"),
+            "density": ("Mass density", "g/cm³"),
+            "spacegroup": ("Space group", ""),
+            "sg_number": ("Space group number", ""),
+            "cif": ("Relaxed CIF path", ""),
+        },
+        "default_in_tiers": ["small", "medium", "heavy", "ensemble"],
+    },
+    "eos": {
+        "id": "eos",
+        "label": "Equation of state (bulk modulus)",
+        "group": "Mechanics",
+        "needs": ["relaxed_structure"],
+        "after": ["relax"],
+        "params": {
+            "eos_points": _p("E-V curve points", 7, 5, 15, 2),
+            "eos_strain": _p("Max volume strain", 0.06, 0.02, 0.15, 0.01),
+            "eos_relax": _p("Relax ions at each volume (1 = yes)", 0, 0, 1, 1),
+        },
+        "outputs": {
+            "B_GPa": ("Bulk modulus (Birch-Murnaghan)", "GPa"),
+            "eos_points": ("E-V curve data points", "Å³, eV"),
+        },
+        "default_in_tiers": ["medium", "heavy", "ensemble"],
+    },
+    "rattle": {
+        "id": "rattle",
+        "label": "Symmetry-breaking rattle test",
+        "group": "Stability",
+        "needs": ["relaxed_structure"],
+        "after": ["relax"],
+        "params": {
+            "fmax": _p("Force tolerance", 0.02, 0.005, 0.1, 0.005, "eV/Å"),
+            "steps": _p("Max steps", 600, 50, 2000, 50),
+            "seed": _p("Random rattle seed", 1, 0, 100, 1),
+        },
+        "outputs": {
+            "rattle_sg_before": ("Space group before rattle", ""),
+            "rattle_sg_after": ("Space group after rattle", ""),
+            "rattle_dE_meV_atom": ("Energy change after rattle", "meV/atom"),
+            "rattle_stable": ("Symmetry-breaking stable", ""),
+        },
+        "default_in_tiers": ["heavy", "ensemble"],
+    },
+    "md": {
+        "id": "md",
+        "label": "Molecular dynamics stability (NVT)",
+        "group": "Stability",
+        "needs": ["relaxed_structure"],
+        "after": ["relax"],
+        "params": {
+            "md_T": _p("Temperature", 300, 100, 1500, 50, "K"),
+            "md_steps": _p("MD steps", 500, 50, 5000, 50),
+            "md_dt_fs": _p("Time step", 2.0, 0.5, 5.0, 0.5, "fs"),
+        },
+        "outputs": {
+            "md_T_K": ("Target MD temperature", "K"),
+            "md_steps": ("MD steps completed", ""),
+            "md_time_ps": ("MD simulation time", "ps"),
+            "md_rmsd_A": ("Atomic RMSD", "Å"),
+            "md_mean_T": ("Mean MD temperature", "K"),
+            "md_stable": ("MD thermally stable", ""),
+        },
+        "default_in_tiers": ["ensemble"],
+    },
+}
