@@ -222,7 +222,7 @@ def doctor() -> None:
         "cpu_count": os.cpu_count(),
         "packages": {},
     }
-    for p in ["numpy", "scipy", "pandas", "sklearn", "joblib", "ase", "pymatgen", "spglib", "torch", "mace", "psutil"]:
+    for p in ["numpy", "scipy", "pandas", "sklearn", "joblib", "ase", "pymatgen", "spglib", "torch", "mace", "psutil", "cuequivariance_torch"]:
         try:
             m = importlib.import_module(p)
             info["packages"][p] = getattr(m, "__version__", "installed")
@@ -233,9 +233,16 @@ def doctor() -> None:
 
         info["cuda"] = torch.cuda.is_available()
         info["gpu"] = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+        if torch.cuda.is_available():
+            info["cuda_vram_gb"] = round(torch.cuda.get_device_properties(0).total_memory / (1024 ** 3), 2)
+        else:
+            info["cuda_vram_gb"] = None
+        info["cuequivariance"] = info["packages"].get("cuequivariance_torch") is not None
         info["torch_threads"] = torch.get_num_threads()
     except Exception:
         info["cuda"] = False
+        info["cuda_vram_gb"] = None
+        info["cuequivariance"] = False
     try:
         from .models import all_models, model_cached
 

@@ -61,6 +61,24 @@ def auto_tune_pool(
     return n_workers, threads_per_worker
 
 
+def worker_thread_env(threads_per_worker: int) -> dict[str, str]:
+    """Return OpenMP/MKL thread-pinning environment variables for a worker."""
+    t = str(max(1, int(threads_per_worker)))
+    return {
+        "OMP_NUM_THREADS": t,
+        "MKL_NUM_THREADS": t,
+        "OPENBLAS_NUM_THREADS": t,
+        "NUMEXPR_NUM_THREADS": t,
+    }
+
+
+def apply_thread_limits(threads_per_worker: int) -> dict[str, str]:
+    """Pin OpenMP/MKL thread counts in the current process environment."""
+    env = worker_thread_env(threads_per_worker)
+    os.environ.update(env)
+    return env
+
+
 def run_parallel(
     items: Iterable[Any],
     fn: Callable[[Any], Any],
@@ -81,8 +99,11 @@ def run_parallel(
         return []
 
     if n_workers is None:
-        n_workers, _ = auto_tune_pool(len(item_list))
-    n_workers = max(1, int(n_workers))
+        n_workers, threads_per_worker = auto_tune_pool(len(item_list))
+    else:
+        n_workers = max(1, int(n_workers))
+        threads_per_worker = max(1, (os.cpu_count() or 1) // n_workers)
+    apply_thread_limits(threads_per_worker)
 
     if n_workers <= 1 or len(item_list) == 1:
         results: list[Any] = []
@@ -98,9 +119,15 @@ def run_parallel(
                 on_item(idx, item, res)
         return results
 
-    executor_cls = ProcessPoolExecutor if use_processes else ThreadPoolExecutor
     results = [None] * len(item_list)
-    with executor_cls(max_workers=n_workers) as executor:
+    pool_kwargs: dict[str, Any] = {"max_workers": n_workers}
+    if use_processes:
+        executor_cls = ProcessPoolExecutor
+        pool_kwargs["initializer"] = apply_thread_limits
+        pool_kwargs["initargs"] = (threads_per_worker,)
+    else:
+        executor_cls = ThreadPoolExecutor
+    with executor_cls(**pool_kwargs) as executor:
         futures = {
             executor.submit(fn, item): idx
             for idx, item in enumerate(item_list)

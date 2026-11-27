@@ -21,7 +21,6 @@ _SUB_RANGES = {"relax": (0.0, 0.5), "eos": (0.55, 0.15), "rattle": (0.7, 0.2), "
 @dataclass
 class PluginContext:
     """Execution context passed to property plugins."""
-
     atoms: Any
     relaxed: Any
     calc: Callable[[str | None], Any]
@@ -38,21 +37,16 @@ class PluginContext:
     vacuum_axis: int | None = None
     on_opt: Callable[..., None] | None = None
 
-
 def _resolve_emit(emit_fn):
     if emit_fn is not None:
         return emit_fn
     from .worker import emit
     return emit
 
-
 def _can_build(item: dict, cfg: dict) -> bool:
     from .descriptors import guess_family
-
     fam = cfg.get("family", "auto")
-    if fam not in ("auto", "perovskite"):
-        return False
-    return cfg.get("build_perovskites", True) and guess_family(item.get("formula", "")) == "perovskite"
+    return fam in ("auto", "perovskite") and cfg.get("build_perovskites", True) and guess_family(item.get("formula", "")) == "perovskite"
 
 
 def estimate_seconds(item: dict, cfg: dict, natoms: int) -> float:
@@ -156,6 +150,20 @@ def _sub_range(pid: str, idx: int, total: int, use_stage0: bool) -> tuple[float,
     return idx * w, w
 
 
+def _resolve_device(cfg: dict, natoms: int, warnings: list[str], log) -> str:
+    req = str(cfg.get("device") or "cpu").lower()
+    if req in ("auto", "cuda"):
+        from . import mlip
+
+        device, warn_msg = mlip.select_device_for_atoms(req, natoms)
+        if warn_msg:
+            if warn_msg not in warnings:
+                warnings.append(warn_msg)
+            log(warn_msg, "warn")
+        return device
+    return req
+
+
 def _build_perovskite_item(row, cfg, log, prog, control, emit_fn):
     from pymatgen.core import Composition
     from . import descriptors as D
@@ -169,7 +177,8 @@ def _build_perovskite_item(row, cfg, log, prog, control, emit_fn):
         row["warnings"].append("could not assign A/B sites; structure not built")
         return None
     pats = cfg.get("polymorphs") or ["Pnma"]
-    calc = load_calc(cfg["models"][0], cfg["device"], cfg["dtype"])
+    device = _resolve_device(cfg, 8, row["warnings"], log)
+    calc = load_calc(cfg["models"][0], device, cfg["dtype"])
     poly = {}
     for k, pat in enumerate(pats):
         at0 = build_perovskite(A, B, X[0], pat)
@@ -209,13 +218,14 @@ def _run_structure_plugins(item, row, atoms, cfg, log, prog, out_dir, control, e
     per_model: dict[str, dict] = {}
     extra_keys: list[str] = []
     nmod = len(models)
+    device = _resolve_device(cfg, len(atoms), warnings, log)
 
     for k, m in enumerate(models):
         base = 0.4 + 0.55 * k / nmod if row.get("best_polymorph") else 0.05 + 0.9 * k / nmod
         span = (0.55 if row.get("best_polymorph") else 0.9) / nmod
 
-        def calc_for(mid=None, _m=m):
-            return load_calc(mid or _m, cfg["device"], cfg["dtype"])
+        def calc_for(mid=None, _m=m, _dev=device):
+            return load_calc(mid or _m, _dev, cfg["dtype"])
 
         ctx = PluginContext(
             atoms=atoms, relaxed=atoms, calc=calc_for, cfg=cfg, params={},
@@ -381,10 +391,7 @@ def _process_item(index: int, item: dict, n_items: int, cfg: dict, log, prog, ru
     prog.finish_item()
     emit_fn("result", row=_slim(row))
     cls = row.get("e_class", "-")
-    log(
-        f"[{index + 1}/{n_items}] {row['name']}: {cls}, gap {row.get('gap_eV', '-')} eV"
-        + (f", score {row['score']}" if row.get("score") is not None else "")
-        + (f", {row.get('spacegroup')}" if row.get("spacegroup") else "")
-        + f"  ({row['time_s']} s)"
-    )
+    sc = f", score {row['score']}" if row.get("score") is not None else ""
+    sg = f", {row.get('spacegroup')}" if row.get("spacegroup") else ""
+    log(f"[{index + 1}/{n_items}] {row['name']}: {cls}, gap {row.get('gap_eV', '-')} eV{sc}{sg}  ({row['time_s']} s)")
     return row, bool(control and control.stopped)

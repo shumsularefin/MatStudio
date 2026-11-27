@@ -36,11 +36,52 @@ def model_cached(key: str) -> bool:
     return bool(c) and (Path.home() / ".cache" / "mace" / c).exists()
 
 
+def has_cuequivariance() -> bool:
+    """Return True when NVIDIA cuequivariance CUDA kernels are importable."""
+    try:
+        import cuequivariance  # noqa: F401
+        import cuequivariance_torch  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def select_device_for_atoms(requested_device: str = "auto", natoms: int = 0) -> tuple[str, str | None]:
+    """Resolve compute device with a VRAM-safe fallback to CPU for large supercells."""
+    req = (requested_device or "cpu").lower()
+    if req == "cpu":
+        return "cpu", None
+    try:
+        import torch
+
+        if req in ("auto", "cuda") and torch.cuda.is_available():
+            props = torch.cuda.get_device_properties(0)
+            vram_gb = getattr(props, "total_memory", 0) / (1024 ** 3)
+            safe_atoms = max(120, int(vram_gb * 45)) if vram_gb > 0 else 250
+            if natoms > safe_atoms:
+                return "cpu", f"Using CPU fallback ({natoms} atoms exceeds ~{safe_atoms}-atom safe limit for {vram_gb:.1f} GB VRAM)."
+            return "cuda", None
+        if req == "auto" and getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+            return "mps", None
+    except Exception:
+        pass
+    return "cpu", None
+
+
 def load_calc(key: str, device="cpu", dtype="float64"):
     k = (key, device, dtype)
     if k not in _calc_cache:
         from mace.calculators import mace_mp
-        _calc_cache[k] = mace_mp(model=MLIP_MODELS[key]["arg"], device=device, default_dtype=dtype)
+        use_cueq = str(device).startswith("cuda") and has_cuequivariance()
+        try:
+            _calc_cache[k] = mace_mp(
+                model=MLIP_MODELS[key]["arg"],
+                device=device,
+                default_dtype=dtype,
+                enable_cueq=use_cueq,
+            )
+        except TypeError:
+            _calc_cache[k] = mace_mp(model=MLIP_MODELS[key]["arg"], device=device, default_dtype=dtype)
     return _calc_cache[k]
 
 
@@ -50,6 +91,8 @@ def available_devices():
         import torch
         if torch.cuda.is_available():
             out.append("cuda")
+        elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+            out.append("mps")
     except Exception:
         pass
     return out

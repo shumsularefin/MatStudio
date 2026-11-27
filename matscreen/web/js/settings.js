@@ -24,19 +24,40 @@
     ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   }
 
+  function ensureAutoDeviceOption() {
+    const sel = $("#p-dev");
+    if (!sel) return;
+    if (!sel.querySelector('option[value="auto"]')) {
+      const opt = document.createElement("option");
+      opt.value = "auto";
+      opt.textContent = "Auto (VRAM-safe)";
+      sel.insertBefore(opt, sel.firstChild);
+    }
+  }
+
   async function checkEngine(quiet) {
+    ensureAutoDeviceOption();
     $("#engine-foot").textContent = "engine: checking…";
     try {
       const DOCTOR = await api("/api/doctor", { engine_python: $("#eng-path").value || store.META.settings.engine_python });
       store.DOCTOR = DOCTOR;
-      const miss = Object.entries(DOCTOR.packages).filter(([, v]) => !v).map(([k]) => k);
-      const core = ["numpy", "sklearn", "pymatgen", "ase", "spglib"].filter((k) => !DOCTOR.packages[k]);
+      const pkgs = DOCTOR.packages || {};
+      const miss = Object.entries(pkgs).filter(([, v]) => !v).map(([k]) => k);
+      const core = ["numpy", "sklearn", "pymatgen", "ase", "spglib"].filter((k) => !pkgs[k]);
+      const vramTxt = DOCTOR.cuda && DOCTOR.cuda_vram_gb != null ? ` (${esc(String(DOCTOR.cuda_vram_gb))} GB VRAM)` : "";
+      const gpuTxt = DOCTOR.cuda ? `${DOCTOR.gpu || "CUDA GPU"}${vramTxt}` : (DOCTOR.gpu || "not available - CPU will be used");
+      const hasCueq = Boolean(DOCTOR.cuequivariance || pkgs.cuequivariance_torch);
+      const cueqVer = pkgs.cuequivariance_torch;
+      const cueqTxt = hasCueq
+        ? `enabled${cueqVer && cueqVer !== "installed" ? ` (${cueqVer})` : ""}`
+        : "not installed (standard PyTorch kernels)";
       $("#engine-foot").innerHTML = core.length
         ? `<span class="bad">engine: missing ${core.join(", ")}</span>`
-        : `<span class="ok">●</span> engine ready · Python ${esc(DOCTOR.python)}${DOCTOR.packages.mace ? " · MACE" : ""}${DOCTOR.cuda ? " · GPU" : ""}`;
+        : `<span class="ok">●</span> engine ready · Python ${esc(DOCTOR.python)}${pkgs.mace ? " · MACE" : ""}${DOCTOR.cuda ? ` · GPU${vramTxt}` : ""}`;
       $("#eng-out").innerHTML = `<div class="hint" style="margin-bottom:6px">${esc(DOCTOR.executable)} · ${esc(DOCTOR.platform)}</div>` +
-        Object.entries(DOCTOR.packages).map(([k, v]) => `<div class="pkg"><span class="${v ? "ok" : "bad"}">${v ? "✓" : "✗"}</span><span>${k}</span><span class="mono">${esc(v || "not installed")}</span></div>`).join("") +
-        `<div class="pkg"><span class="${DOCTOR.cuda ? "ok" : "faint"}">${DOCTOR.cuda ? "✓" : "–"}</span><span>GPU (CUDA)</span><span>${esc(DOCTOR.gpu || "not available - CPU will be used")}</span></div>`;
+        Object.entries(pkgs).map(([k, v]) => `<div class="pkg"><span class="${v ? "ok" : "bad"}">${v ? "✓" : "✗"}</span><span>${k}</span><span class="mono">${esc(v || "not installed")}</span></div>`).join("") +
+        `<div class="pkg"><span class="${DOCTOR.cuda ? "ok" : "faint"}">${DOCTOR.cuda ? "✓" : "–"}</span><span>GPU (CUDA)</span><span>${esc(gpuTxt)}</span></div>` +
+        `<div class="pkg"><span class="${hasCueq ? "ok" : "faint"}">${hasCueq ? "✓" : "–"}</span><span>cuequivariance</span><span>${esc(cueqTxt)}</span></div>`;
       $("#eng-install").disabled = !miss.length;
       $("#eng-install").dataset.pk = miss.join(",");
       if (!quiet) toast("Engine checked", miss.length ? "missing: " + miss.join(", ") : "all packages present", miss.length ? "warn" : "ok");
@@ -84,4 +105,6 @@
       };
     },
   });
+
+  ensureAutoDeviceOption();
 })();
