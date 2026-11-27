@@ -172,18 +172,35 @@ def score(app: str, row: dict, params: dict | None, gparams: dict | None) -> tup
         parts.append((0.8, cb))
         why.append(f"CBM {cbm:.2f} eV vs CO2/CO {CO2_CO_LEVEL} eV -> {cb:.2f}")
     if app == "thermoelectric":
-        m = ramp(fl.get("mean_atomic_mass", 0), 30, g("mass_ref"))
-        parts.append((0.5, m))
-        why.append(f"mean atomic mass {fl.get('mean_atomic_mass')} amu -> {m:.2f}")
+        kappa_l = row.get("kappa_L_W_mK")
+        if kappa_l is not None:
+            k_sc = 0.2 + 0.8 * ramp(kappa_l, 20.0, 2.0)
+            parts.append((0.5, k_sc))
+            why.append(f"lattice κ_L {kappa_l:.2f} W/(m·K) -> {k_sc:.2f}")
+        else:
+            m = ramp(fl.get("mean_atomic_mass", 0), 30, g("mass_ref"))
+            parts.append((0.5, m))
+            why.append(f"mean atomic mass {fl.get('mean_atomic_mass')} amu -> {m:.2f}")
     if app == "dielectric":
         w = ramp(gap, g("gap_min") - 1.0, g("gap_min")) * nonmetal
         parts.append((1, w)); why.append(f"gap {gap:.2f} eV (>= {g('gap_min')}) -> {w:.2f}")
     if app in ("electrocatalyst_oer", "electrocatalyst_her"):
         cond = max(pm, 1 - ramp(gap, 0, g("max_gap"))) if gap > 0 else max(pm, 0.9)
-        act = fl.get("oer_active" if app.endswith("oer") else "her_active", [])
-        a = 1.0 if act else 0.0
-        parts += [(0.5, cond), (0.5, a)]
-        why.append(f"conductivity proxy {cond:.2f}; active elements: {', '.join(act) or 'none'}")
+        if app.endswith("oer") and row.get("oer_overpotential_V") is not None:
+            eta = float(row["oer_overpotential_V"])
+            eta_sc = ramp(eta, 1.2, 0.4)
+            parts += [(0.4, cond), (0.6, eta_sc)]
+            why.append(f"conductivity proxy {cond:.2f}; OER η = {eta:.2f} V -> {eta_sc:.2f}")
+        elif app.endswith("her") and row.get("dG_H_eV") is not None:
+            dg = abs(float(row["dG_H_eV"]))
+            dg_sc = ramp(dg, 1.0, 0.15)
+            parts += [(0.4, cond), (0.6, dg_sc)]
+            why.append(f"conductivity proxy {cond:.2f}; |ΔG_H*| = {dg:.2f} eV -> {dg_sc:.2f}")
+        else:
+            act = fl.get("oer_active" if app.endswith("oer") else "her_active", [])
+            a = 1.0 if act else 0.0
+            parts += [(0.5, cond), (0.5, a)]
+            why.append(f"conductivity proxy {cond:.2f}; active elements: {', '.join(act) or 'none'}")
         if app.endswith("oer"):
             o = 1.0 if fl.get("has_oxide") else 0.4
             parts.append((0.25, o)); why.append("oxide (stable under OER)" if o == 1 else "not an oxide")
@@ -191,9 +208,27 @@ def score(app: str, row: dict, params: dict | None, gparams: dict | None) -> tup
         o = 1.0 if fl.get("has_oxide") else 0.5
         parts.append((0.3, o))
     if app == "battery_cathode":
-        mob, red = fl.get("mobile_ions", []), fl.get("redox_tm", [])
-        parts += [(1, 1.0 if mob else 0.0), (1, 1.0 if red else 0.0), (0.3, 1.0 if fl.get("has_oxide") else 0.5)]
-        why.append(f"mobile ions: {', '.join(mob) or 'none'}; redox metals: {', '.join(red) or 'none'}")
+        v = row.get("avg_voltage_V")
+        cap = row.get("capacity_mAh_g")
+        hop = row.get("hop_barrier_eV")
+        if row.get("battery_active") and any(x is not None for x in (v, cap, hop)):
+            if v is not None:
+                v_sc = window(float(v), 2.5, 4.8, soft=1.5)
+                parts.append((1.0, v_sc))
+                why.append(f"avg voltage {float(v):.2f} V -> {v_sc:.2f}")
+            if cap is not None:
+                cap_sc = ramp(float(cap), 50.0, 200.0)
+                parts.append((0.8, cap_sc))
+                why.append(f"capacity {float(cap):.0f} mAh/g -> {cap_sc:.2f}")
+            if hop is not None:
+                hop_sc = ramp(float(hop), 1.0, 0.25)
+                parts.append((0.7, hop_sc))
+                why.append(f"hop barrier {float(hop):.2f} eV -> {hop_sc:.2f}")
+            parts.append((0.3, 1.0 if fl.get("has_oxide") else 0.5))
+        else:
+            mob, red = fl.get("mobile_ions", []), fl.get("redox_tm", [])
+            parts += [(1, 1.0 if mob else 0.0), (1, 1.0 if red else 0.0), (0.3, 1.0 if fl.get("has_oxide") else 0.5)]
+            why.append(f"mobile ions: {', '.join(mob) or 'none'}; redox metals: {', '.join(red) or 'none'}")
     if app == "ferroelectric":
         d0 = 1.0 if fl.get("d0_cations") else 0.0
         t = row.get("tolerance_t")
@@ -202,9 +237,23 @@ def score(app: str, row: dict, params: dict | None, gparams: dict | None) -> tup
         parts += [(0.6, max(d0, tt)), (0.6, ins), (0.3, 1.0 if row.get("family") in ("perovskite", "double_perovskite", "ruddlesden_popper") else 0.2)]
         why.append(f"d0 cations: {', '.join(fl.get('d0_cations', [])) or 'none'}; t = {t}")
     if app == "magnetic":
-        mag = fl.get("magnetic_ions", [])
-        parts.append((1, 1.0 if mag else 0.0))
-        why.append(f"open-shell ions: {', '.join(mag) or 'none'}")
+        tot_m = row.get("total_magmom_muB")
+        gs = row.get("magnetic_ground_state")
+        if tot_m is not None or gs is not None:
+            m_sc = ramp(abs(float(tot_m)), 0.1, 2.0) if tot_m is not None else 0.0
+            if gs == "antiferromagnetic":
+                m_sc = max(m_sc, 0.7)
+            elif gs in ("ferromagnetic", "ferrimagnetic") and tot_m is None:
+                m_sc = 0.9
+            elif gs == "non-magnetic" and (tot_m is None or abs(float(tot_m)) < 0.1):
+                m_sc = 0.0
+            parts.append((1, m_sc))
+            mom_txt = f"{float(tot_m):.2f} μB" if tot_m is not None else "n/a"
+            why.append(f"magnetic moment {mom_txt} ({gs or 'unknown'}) -> {m_sc:.2f}")
+        else:
+            mag = fl.get("magnetic_ions", [])
+            parts.append((1, 1.0 if mag else 0.0))
+            why.append(f"open-shell ions: {', '.join(mag) or 'none'}")
     if app == "custom":
         w = window(gap, g("gap_min"), g("gap_max"))
         if g("need_nonmetal"):
@@ -218,11 +267,30 @@ def score(app: str, row: dict, params: dict | None, gparams: dict | None) -> tup
     tot_w = sum(w for w, _ in parts) or 1.0
     s = sum(w * v for w, v in parts) / tot_w
 
-    # stability factor
+    # stability factor (heuristic stability_score + real E_hull, dyn_stable, born_stable)
     st = row.get("stability_score")
-    if st is not None and gp["stability_weight"] > 0:
-        s *= (1 - gp["stability_weight"]) + gp["stability_weight"] * st
-        why.append(f"stability {st:.2f} (weight {gp['stability_weight']})")
+    e_hull = row.get("E_hull_eV_atom")
+    dyn_st = row.get("dyn_stable")
+    born_st = row.get("born_stable")
+    st_terms = []
+    if st is not None:
+        st_terms.append(float(st))
+        why.append(f"stability {float(st):.2f}")
+    if e_hull is not None:
+        eh_sc = ramp(float(e_hull), 0.35, 0.05)
+        st_terms.append(eh_sc)
+        why.append(f"E_hull {float(e_hull):.3f} eV/atom -> {eh_sc:.2f}")
+    if st_terms or dyn_st is not None or born_st is not None:
+        st_eff = sum(st_terms) / len(st_terms) if st_terms else 1.0
+        if dyn_st is not None:
+            st_eff *= 1.0 if dyn_st else 0.3
+            why.append("dyn_stable: yes" if dyn_st else "dyn_stable: no (x0.3)")
+        if born_st is not None:
+            st_eff *= 1.0 if born_st else 0.4
+            why.append("born_stable: yes" if born_st else "born_stable: no (x0.4)")
+        if gp["stability_weight"] > 0:
+            s *= (1 - gp["stability_weight"]) + gp["stability_weight"] * st_eff
+            why.append(f"stability factor {st_eff:.2f} (weight {gp['stability_weight']})")
     # element penalties
     if gp["penalize_toxic"] and fl.get("toxic"):
         s *= 0.6; why.append(f"toxic: {', '.join(fl['toxic'])} (x0.6)")

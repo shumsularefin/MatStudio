@@ -11,12 +11,12 @@ Format: `id | status | branch | merged? | notes`
 - S0.6 | done | main | yes | PROGRESS.md, plugin cost() model
 
 ## Stage 1 — Scientific Trustworthiness
-- S1-A | pending | wp/s1-a | no | Formation energy + E_hull (MP2020 corrections)
-- S1-B | pending | wp/s1-b | no | Structure-aware band gap backend
-- S1-C | pending | wp/s1-c | no | Magnetism (CHGNet + FM/AFM enumeration)
-- S1-D | pending | wp/s1-d | no | Disorder support (partial occupancy -> ordered supercells)
-- S1-E | pending | wp/s1-e | no | Applicability domain / OOD confidence (0-1)
-- S1-R | pending | - | no | Science review of S1-A..E
+- S1-A | done | main | yes | Formation energy + E_hull (MP2020 corrections, local ref cache) (`4b72fbc`)
+- S1-B | done | main | yes | Structure-aware band gap backend (`structure_gap.py`) (`4b72fbc`)
+- S1-C | done | main | yes | Magnetism (CHGNet backend + FM/AFM enumeration) (`4b72fbc`)
+- S1-D | done | main | yes | Disorder support (OrderDisorderedStructureTransformation) (`4b72fbc`)
+- S1-E | done | main | yes | Applicability domain / OOD confidence (`confidence.py`) (`4b72fbc`)
+- S1-R | done | main | yes | Science review & Gate 1 benchmark (`docs/benchmarks/stage1.md`)
 
 ## Stage 2 — Property Plugins
 - S2-A | pending | wp/s2-a | no | Phonons (phonopy + seekpath)
