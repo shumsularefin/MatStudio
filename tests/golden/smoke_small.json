@@ -1,0 +1,857 @@
+{
+ "config": {
+  "source": "structures",
+  "input_path": "examples/structures",
+  "tier": "small",
+  "device": "cpu",
+  "dtype": "float32",
+  "steps": 50,
+  "applications": [
+   "photocatalysis",
+   "pv",
+   "stability"
+  ],
+  "models": [
+   "mace-mp-0-small"
+  ],
+  "fmax": 0.05,
+  "eos": false,
+  "rattle": false,
+  "md": false,
+  "optimizer": "BFGS"
+ },
+ "status": "completed",
+ "results": [
+  {
+   "name": "CaWO4_scheelite.cif",
+   "kind": "structure",
+   "status": "ok",
+   "warnings": [],
+   "formula": "Ca4W4O16",
+   "natoms": 24,
+   "input_file": "examples\\structures\\CaWO4_scheelite.cif",
+   "reduced_formula": "CaWO4",
+   "p_metal": 0.273,
+   "gap_if_nonmetal_eV": 3.136,
+   "gap_std_eV": 1.003,
+   "gap_eV": 3.136,
+   "e_class": "Semiconductor",
+   "class_confidence": 0.727,
+   "family": "scheelite",
+   "dimensionality": "3D",
+   "vacuum_axis": null,
+   "n_layers": null,
+   "layer_formulas": null,
+   "family_label": "Scheelite / wolframite ABO4",
+   "chi_eV": 5.92,
+   "CBM_vac_eV": -4.352,
+   "VBM_vac_eV": -7.488,
+   "SQ_efficiency_pct": 8.14,
+   "flags": {
+    "toxic": [],
+    "radioactive": [],
+    "precious": [],
+    "magnetic_ions": [],
+    "d0_cations": [
+     "W"
+    ],
+    "oxidation_states": {
+     "Ca": 2.0,
+     "W": 6.0,
+     "O": -2.0
+    },
+    "mean_atomic_mass": 47.99,
+    "elements": [
+     "Ca",
+     "O",
+     "W"
+    ],
+    "oer_active": [],
+    "her_active": [
+     "W"
+    ],
+    "redox_tm": [],
+    "mobile_ions": [
+     "Ca"
+    ],
+    "has_halide": false,
+    "has_oxide": true
+   },
+   "mlip": {
+    "mace-mp-0-small": {
+     "E_atom": -7.31544,
+     "converged": true,
+     "steps": 15,
+     "fmax": 0.04595,
+     "pressure_GPa": 0.183,
+     "relax_time_s": 3.22,
+     "a": 5.3185,
+     "b": 5.3185,
+     "c": 11.5168,
+     "alpha": 90.0,
+     "beta": 90.0,
+     "gamma": 90.0,
+     "V_atom": 13.5739,
+     "density": 5.8702,
+     "spacegroup": "I4_1/a",
+     "sg_number": 88,
+     "cif": "structures\\CaWO4_scheelite.cif__mace-mp-0-small.cif"
+    }
+   },
+   "E_atom": -7.31544,
+   "a": 5.3185,
+   "b": 5.3185,
+   "c": 11.5168,
+   "alpha": 90.0,
+   "beta": 90.0,
+   "gamma": 90.0,
+   "V_atom": 13.5739,
+   "density": 5.8702,
+   "spacegroup": "I4_1/a",
+   "sg_number": 88,
+   "converged": true,
+   "fmax": 0.04595,
+   "pressure_GPa": 0.183,
+   "cif": "structures\\CaWO4_scheelite.cif__mace-mp-0-small.cif",
+   "input_spacegroup": "I4_1/a",
+   "stability_score": 1.0,
+   "scores": {
+    "photocatalysis": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "pv": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "stability": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    }
+   },
+   "score": 0.0,
+   "time_s": 4.16,
+   "index": 0,
+   "rank": 1
+  },
+  {
+   "name": "Cu_fcc.cif",
+   "kind": "structure",
+   "status": "ok",
+   "warnings": [],
+   "formula": "Cu",
+   "natoms": 1,
+   "input_file": "examples\\structures\\Cu_fcc.cif",
+   "reduced_formula": "Cu",
+   "p_metal": 0.723,
+   "gap_if_nonmetal_eV": 1.086,
+   "gap_std_eV": 0.704,
+   "gap_eV": 0.0,
+   "e_class": "Metal",
+   "class_confidence": 0.723,
+   "family": "other",
+   "dimensionality": "3D",
+   "vacuum_axis": null,
+   "n_layers": null,
+   "layer_formulas": null,
+   "family_label": "Other inorganic crystal",
+   "chi_eV": 4.481,
+   "CBM_vac_eV": -4.481,
+   "VBM_vac_eV": -4.481,
+   "SQ_efficiency_pct": 0.0,
+   "flags": {
+    "toxic": [],
+    "radioactive": [],
+    "precious": [],
+    "magnetic_ions": [],
+    "d0_cations": [],
+    "oxidation_states": {
+     "Cu": 0.0
+    },
+    "mean_atomic_mass": 63.55,
+    "elements": [
+     "Cu"
+    ],
+    "oer_active": [
+     "Cu"
+    ],
+    "her_active": [],
+    "redox_tm": [
+     "Cu"
+    ],
+    "mobile_ions": [],
+    "has_halide": false,
+    "has_oxide": false
+   },
+   "mlip": {
+    "mace-mp-0-small": {
+     "E_atom": -4.0904,
+     "converged": true,
+     "steps": 1,
+     "fmax": 0.0,
+     "pressure_GPa": -0.261,
+     "relax_time_s": 0.06,
+     "a": 3.615,
+     "b": 3.615,
+     "c": 3.615,
+     "alpha": 90.0,
+     "beta": 90.0,
+     "gamma": 90.0,
+     "V_atom": 11.8104,
+     "density": 8.9345,
+     "spacegroup": "Fm-3m",
+     "sg_number": 225,
+     "cif": "structures\\Cu_fcc.cif__mace-mp-0-small.cif"
+    }
+   },
+   "E_atom": -4.0904,
+   "a": 3.615,
+   "b": 3.615,
+   "c": 3.615,
+   "alpha": 90.0,
+   "beta": 90.0,
+   "gamma": 90.0,
+   "V_atom": 11.8104,
+   "density": 8.9345,
+   "spacegroup": "Fm-3m",
+   "sg_number": 225,
+   "converged": true,
+   "fmax": 0.0,
+   "pressure_GPa": -0.261,
+   "cif": "structures\\Cu_fcc.cif__mace-mp-0-small.cif",
+   "input_spacegroup": "Fm-3m",
+   "stability_score": 1.0,
+   "scores": {
+    "photocatalysis": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "pv": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "stability": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    }
+   },
+   "score": 0.0,
+   "time_s": 0.31,
+   "index": 1,
+   "rank": 2
+  },
+  {
+   "name": "MoS2-WS2_heterostructure.cif",
+   "kind": "structure",
+   "status": "ok",
+   "warnings": [],
+   "formula": "MoS2WS2",
+   "natoms": 6,
+   "input_file": "examples\\structures\\MoS2-WS2_heterostructure.cif",
+   "reduced_formula": "MoWS4",
+   "p_metal": 0.667,
+   "gap_if_nonmetal_eV": 1.583,
+   "gap_std_eV": 0.748,
+   "gap_eV": 0.0,
+   "e_class": "Metal",
+   "class_confidence": 0.667,
+   "family": "2d",
+   "dimensionality": "2D",
+   "vacuum_axis": 2,
+   "n_layers": 1,
+   "layer_formulas": [
+    "MoS2WS2"
+   ],
+   "family_label": "2D material / monolayer",
+   "chi_eV": 5.423,
+   "CBM_vac_eV": -5.423,
+   "VBM_vac_eV": -5.423,
+   "SQ_efficiency_pct": 0.0,
+   "flags": {
+    "toxic": [],
+    "radioactive": [],
+    "precious": [],
+    "magnetic_ions": [
+     "W"
+    ],
+    "d0_cations": [
+     "Mo"
+    ],
+    "oxidation_states": {
+     "Mo": 6.0,
+     "W": 2.0,
+     "S": -2.0
+    },
+    "mean_atomic_mass": 68.01,
+    "elements": [
+     "Mo",
+     "S",
+     "W"
+    ],
+    "oer_active": [],
+    "her_active": [
+     "Mo",
+     "W"
+    ],
+    "redox_tm": [
+     "Mo"
+    ],
+    "mobile_ions": [],
+    "has_halide": false,
+    "has_oxide": false
+   },
+   "mlip": {
+    "mace-mp-0-small": {
+     "E_atom": -7.56539,
+     "converged": true,
+     "steps": 19,
+     "fmax": 0.03041,
+     "pressure_GPa": -0.007,
+     "relax_time_s": 1.1,
+     "a": 3.1853,
+     "b": 3.1853,
+     "c": 27.39,
+     "alpha": 90.0,
+     "beta": 90.0,
+     "gamma": 120.0,
+     "V_atom": 40.1107,
+     "density": 2.8153,
+     "spacegroup": "P3m1",
+     "sg_number": 156,
+     "cif": "structures\\MoS2-WS2_heterostructure.cif__mace-mp-0-small.cif"
+    }
+   },
+   "E_atom": -7.56539,
+   "a": 3.1853,
+   "b": 3.1853,
+   "c": 27.39,
+   "alpha": 90.0,
+   "beta": 90.0,
+   "gamma": 120.0,
+   "V_atom": 40.1107,
+   "density": 2.8153,
+   "spacegroup": "P3m1",
+   "sg_number": 156,
+   "converged": true,
+   "fmax": 0.03041,
+   "pressure_GPa": -0.007,
+   "cif": "structures\\MoS2-WS2_heterostructure.cif__mace-mp-0-small.cif",
+   "input_spacegroup": "P3m1",
+   "stability_score": 1.0,
+   "scores": {
+    "photocatalysis": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "pv": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "stability": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    }
+   },
+   "score": 0.0,
+   "time_s": 2.96,
+   "index": 2,
+   "rank": 3
+  },
+  {
+   "name": "MoS2_monolayer.cif",
+   "kind": "structure",
+   "status": "ok",
+   "warnings": [
+    "metal / non-metal call is uncertain (p_metal 0.45)"
+   ],
+   "formula": "MoS2",
+   "natoms": 3,
+   "input_file": "examples\\structures\\MoS2_monolayer.cif",
+   "reduced_formula": "MoS2",
+   "p_metal": 0.447,
+   "gap_if_nonmetal_eV": 1.303,
+   "gap_std_eV": 0.45,
+   "gap_eV": 1.303,
+   "e_class": "Semiconductor",
+   "class_confidence": 0.553,
+   "e_class_note": "uncertain",
+   "family": "2d",
+   "dimensionality": "2D",
+   "vacuum_axis": 2,
+   "n_layers": 1,
+   "layer_formulas": [
+    "MoS2"
+   ],
+   "family_label": "2D material / monolayer",
+   "chi_eV": 5.332,
+   "CBM_vac_eV": -4.68,
+   "VBM_vac_eV": -5.983,
+   "SQ_efficiency_pct": 30.48,
+   "flags": {
+    "toxic": [],
+    "radioactive": [],
+    "precious": [],
+    "magnetic_ions": [
+     "Mo"
+    ],
+    "d0_cations": [],
+    "oxidation_states": {
+     "Mo": 4.0,
+     "S": -2.0
+    },
+    "mean_atomic_mass": 53.36,
+    "elements": [
+     "Mo",
+     "S"
+    ],
+    "oer_active": [],
+    "her_active": [
+     "Mo"
+    ],
+    "redox_tm": [
+     "Mo"
+    ],
+    "mobile_ions": [],
+    "has_halide": false,
+    "has_oxide": false
+   },
+   "mlip": {
+    "mace-mp-0-small": {
+     "E_atom": -7.23639,
+     "converged": true,
+     "steps": 5,
+     "fmax": 0.0194,
+     "pressure_GPa": -0.016,
+     "relax_time_s": 0.36,
+     "a": 3.178,
+     "b": 3.178,
+     "c": 21.19,
+     "alpha": 90.0,
+     "beta": 90.0,
+     "gamma": 120.0,
+     "V_atom": 61.7816,
+     "density": 1.4341,
+     "spacegroup": "P-6m2",
+     "sg_number": 187,
+     "cif": "structures\\MoS2_monolayer.cif__mace-mp-0-small.cif"
+    }
+   },
+   "E_atom": -7.23639,
+   "a": 3.178,
+   "b": 3.178,
+   "c": 21.19,
+   "alpha": 90.0,
+   "beta": 90.0,
+   "gamma": 120.0,
+   "V_atom": 61.7816,
+   "density": 1.4341,
+   "spacegroup": "P-6m2",
+   "sg_number": 187,
+   "converged": true,
+   "fmax": 0.0194,
+   "pressure_GPa": -0.016,
+   "cif": "structures\\MoS2_monolayer.cif__mace-mp-0-small.cif",
+   "input_spacegroup": "P-6m2",
+   "stability_score": 1.0,
+   "scores": {
+    "photocatalysis": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "pv": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "stability": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    }
+   },
+   "score": 0.0,
+   "time_s": 1.02,
+   "index": 3,
+   "rank": 4
+  },
+  {
+   "name": "NdCuO3_Pnma_VASP-FM.vasp",
+   "kind": "structure",
+   "status": "ok",
+   "warnings": [
+    "contains open-4f lanthanide: band gaps and ML energies less reliable"
+   ],
+   "formula": "Nd4Cu4O12",
+   "natoms": 20,
+   "input_file": "examples\\structures\\NdCuO3_Pnma_VASP-FM.vasp",
+   "reduced_formula": "NdCuO3",
+   "p_metal": 0.953,
+   "gap_if_nonmetal_eV": 2.048,
+   "gap_std_eV": 0.964,
+   "gap_eV": 0.0,
+   "e_class": "Metal",
+   "class_confidence": 0.953,
+   "family": "perovskite",
+   "dimensionality": "3D",
+   "vacuum_axis": null,
+   "n_layers": null,
+   "layer_formulas": null,
+   "family_label": "Perovskite ABX3",
+   "tolerance_t": 0.9732,
+   "octahedral_mu": 0.3857,
+   "bartel_tau": 1.843,
+   "A_site": "Nd",
+   "B_site": "Cu",
+   "perovskite_prob_tau": 0.982,
+   "chi_eV": 5.578,
+   "CBM_vac_eV": -5.578,
+   "VBM_vac_eV": -5.578,
+   "SQ_efficiency_pct": 0.0,
+   "flags": {
+    "toxic": [],
+    "radioactive": [],
+    "precious": [],
+    "magnetic_ions": [
+     "Cu",
+     "Nd"
+    ],
+    "d0_cations": [],
+    "oxidation_states": {
+     "Nd": 3.0,
+     "Cu": 3.0,
+     "O": -2.0
+    },
+    "mean_atomic_mass": 51.16,
+    "elements": [
+     "Cu",
+     "Nd",
+     "O"
+    ],
+    "oer_active": [
+     "Cu"
+    ],
+    "her_active": [],
+    "redox_tm": [
+     "Cu"
+    ],
+    "mobile_ions": [],
+    "has_halide": false,
+    "has_oxide": true
+   },
+   "mlip": {
+    "mace-mp-0-small": {
+     "E_atom": -6.70471,
+     "converged": true,
+     "steps": 28,
+     "fmax": 0.04757,
+     "pressure_GPa": -0.3,
+     "relax_time_s": 3.04,
+     "a": 6.6354,
+     "b": 7.2023,
+     "c": 5.3419,
+     "alpha": 90.0,
+     "beta": 90.0,
+     "gamma": 90.0,
+     "V_atom": 12.7646,
+     "density": 6.655,
+     "spacegroup": "Pnma",
+     "sg_number": 62,
+     "cif": "structures\\NdCuO3_Pnma_VASP-FM.vasp__mace-mp-0-small.cif"
+    }
+   },
+   "E_atom": -6.70471,
+   "a": 6.6354,
+   "b": 7.2023,
+   "c": 5.3419,
+   "alpha": 90.0,
+   "beta": 90.0,
+   "gamma": 90.0,
+   "V_atom": 12.7646,
+   "density": 6.655,
+   "spacegroup": "Pnma",
+   "sg_number": 62,
+   "converged": true,
+   "fmax": 0.04757,
+   "pressure_GPa": -0.3,
+   "cif": "structures\\NdCuO3_Pnma_VASP-FM.vasp__mace-mp-0-small.cif",
+   "input_spacegroup": "Pnma",
+   "stability_score": 0.991,
+   "scores": {
+    "photocatalysis": {
+     "score": 0.0,
+     "why": [
+      "stability 0.99 (weight 0.3)"
+     ]
+    },
+    "pv": {
+     "score": 0.0,
+     "why": [
+      "stability 0.99 (weight 0.3)"
+     ]
+    },
+    "stability": {
+     "score": 0.0,
+     "why": [
+      "stability 0.99 (weight 0.3)"
+     ]
+    }
+   },
+   "score": 0.0,
+   "time_s": 3.2,
+   "index": 4,
+   "rank": 5
+  },
+  {
+   "name": "Si_diamond.cif",
+   "kind": "structure",
+   "status": "ok",
+   "warnings": [],
+   "formula": "Si2",
+   "natoms": 2,
+   "input_file": "examples\\structures\\Si_diamond.cif",
+   "reduced_formula": "Si",
+   "p_metal": 0.267,
+   "gap_if_nonmetal_eV": 1.231,
+   "gap_std_eV": 0.545,
+   "gap_eV": 1.231,
+   "e_class": "Semiconductor",
+   "class_confidence": 0.733,
+   "family": "other",
+   "dimensionality": "3D",
+   "vacuum_axis": null,
+   "n_layers": null,
+   "layer_formulas": null,
+   "family_label": "Other inorganic crystal",
+   "chi_eV": 4.771,
+   "CBM_vac_eV": -4.155,
+   "VBM_vac_eV": -5.386,
+   "SQ_efficiency_pct": 30.49,
+   "flags": {
+    "toxic": [],
+    "radioactive": [],
+    "precious": [],
+    "magnetic_ions": [],
+    "d0_cations": [],
+    "oxidation_states": {
+     "Si": 0.0
+    },
+    "mean_atomic_mass": 28.09,
+    "elements": [
+     "Si"
+    ],
+    "oer_active": [],
+    "her_active": [],
+    "redox_tm": [],
+    "mobile_ions": [],
+    "has_halide": false,
+    "has_oxide": false
+   },
+   "mlip": {
+    "mace-mp-0-small": {
+     "E_atom": -5.3709,
+     "converged": true,
+     "steps": 3,
+     "fmax": 0.0,
+     "pressure_GPa": 0.027,
+     "relax_time_s": 0.16,
+     "a": 5.464,
+     "b": 5.464,
+     "c": 5.464,
+     "alpha": 90.0,
+     "beta": 90.0,
+     "gamma": 90.0,
+     "V_atom": 20.3908,
+     "density": 2.2871,
+     "spacegroup": "Fd-3m",
+     "sg_number": 227,
+     "cif": "structures\\Si_diamond.cif__mace-mp-0-small.cif"
+    }
+   },
+   "E_atom": -5.3709,
+   "a": 5.464,
+   "b": 5.464,
+   "c": 5.464,
+   "alpha": 90.0,
+   "beta": 90.0,
+   "gamma": 90.0,
+   "V_atom": 20.3908,
+   "density": 2.2871,
+   "spacegroup": "Fd-3m",
+   "sg_number": 227,
+   "converged": true,
+   "fmax": 0.0,
+   "pressure_GPa": 0.027,
+   "cif": "structures\\Si_diamond.cif__mace-mp-0-small.cif",
+   "input_spacegroup": "Fd-3m",
+   "stability_score": 1.0,
+   "scores": {
+    "photocatalysis": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "pv": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    },
+    "stability": {
+     "score": 0.0,
+     "why": [
+      "stability 1.00 (weight 0.3)"
+     ]
+    }
+   },
+   "score": 0.0,
+   "time_s": 0.35,
+   "index": 5,
+   "rank": 6
+  },
+  {
+   "name": "SrTiO3_cubic.cif",
+   "kind": "structure",
+   "status": "ok",
+   "warnings": [],
+   "formula": "SrTiO3",
+   "natoms": 5,
+   "input_file": "examples\\structures\\SrTiO3_cubic.cif",
+   "reduced_formula": "SrTiO3",
+   "p_metal": 0.147,
+   "gap_if_nonmetal_eV": 3.567,
+   "gap_std_eV": 0.704,
+   "gap_eV": 3.567,
+   "e_class": "Semiconductor",
+   "class_confidence": 0.853,
+   "family": "perovskite",
+   "dimensionality": "3D",
+   "vacuum_axis": null,
+   "n_layers": null,
+   "layer_formulas": null,
+   "family_label": "Perovskite ABX3",
+   "tolerance_t": 1.0016,
+   "octahedral_mu": 0.4321,
+   "bartel_tau": 3.804,
+   "A_site": "Sr",
+   "B_site": "Ti",
+   "perovskite_prob_tau": 0.655,
+   "chi_eV": 5.317,
+   "CBM_vac_eV": -3.534,
+   "VBM_vac_eV": -7.101,
+   "SQ_efficiency_pct": 4.92,
+   "flags": {
+    "toxic": [],
+    "radioactive": [],
+    "precious": [],
+    "magnetic_ions": [],
+    "d0_cations": [
+     "Ti"
+    ],
+    "oxidation_states": {
+     "Sr": 2.0,
+     "Ti": 4.0,
+     "O": -2.0
+    },
+    "mean_atomic_mass": 36.7,
+    "elements": [
+     "O",
+     "Sr",
+     "Ti"
+    ],
+    "oer_active": [],
+    "her_active": [],
+    "redox_tm": [
+     "Ti"
+    ],
+    "mobile_ions": [],
+    "has_halide": false,
+    "has_oxide": true
+   },
+   "mlip": {
+    "mace-mp-0-small": {
+     "E_atom": -8.02383,
+     "converged": true,
+     "steps": 3,
+     "fmax": 0.0,
+     "pressure_GPa": 0.153,
+     "relax_time_s": 0.18,
+     "a": 3.942,
+     "b": 3.942,
+     "c": 3.942,
+     "alpha": 90.0,
+     "beta": 90.0,
+     "gamma": 90.0,
+     "V_atom": 12.2517,
+     "density": 4.9737,
+     "spacegroup": "Pm-3m",
+     "sg_number": 221,
+     "cif": "structures\\SrTiO3_cubic.cif__mace-mp-0-small.cif"
+    }
+   },
+   "E_atom": -8.02383,
+   "a": 3.942,
+   "b": 3.942,
+   "c": 3.942,
+   "alpha": 90.0,
+   "beta": 90.0,
+   "gamma": 90.0,
+   "V_atom": 12.2517,
+   "density": 4.9737,
+   "spacegroup": "Pm-3m",
+   "sg_number": 221,
+   "converged": true,
+   "fmax": 0.0,
+   "pressure_GPa": 0.153,
+   "cif": "structures\\SrTiO3_cubic.cif__mace-mp-0-small.cif",
+   "input_spacegroup": "Pm-3m",
+   "stability_score": 0.828,
+   "scores": {
+    "photocatalysis": {
+     "score": 0.0,
+     "why": [
+      "stability 0.83 (weight 0.3)"
+     ]
+    },
+    "pv": {
+     "score": 0.0,
+     "why": [
+      "stability 0.83 (weight 0.3)"
+     ]
+    },
+    "stability": {
+     "score": 0.0,
+     "why": [
+      "stability 0.83 (weight 0.3)"
+     ]
+    }
+   },
+   "score": 0.0,
+   "time_s": 0.34,
+   "index": 6,
+   "rank": 7
+  }
+ ]
+}
