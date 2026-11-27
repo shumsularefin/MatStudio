@@ -56,22 +56,32 @@ def _can_build(item: dict, cfg: dict) -> bool:
 
 
 def estimate_seconds(item: dict, cfg: dict, natoms: int) -> float:
-    """Estimate item runtime in seconds for initial ETA reporting."""
+    """Estimate item runtime in seconds using plugin cost() functions."""
+    from . import properties
+
     models = cfg["models"]
     t = 0.05
     if not models or (item["kind"] == "formula" and not _can_build(item, cfg)):
         return t
     n_poly = len(cfg.get("polymorphs") or []) if item["kind"] == "formula" else 1
-    steps = min(cfg["steps"], EXPECTED_STEPS)
+    plugin_ids = list(cfg.get("plugins") or [])
+    if not plugin_ids:
+        plugin_ids = ["relax"]
+        for pid in ("eos", "rattle", "md"):
+            if cfg.get(pid):
+                plugin_ids.append(pid)
     for k, m in enumerate(models):
-        s = SPEED.get(m, 0.03) * natoms
-        t += s * steps * (n_poly if k == 0 else 1) + 6
-        if cfg.get("eos"):
-            t += s * (cfg.get("eos_points", 7) * (40 if cfg.get("eos_relax") else 1))
-        if cfg.get("rattle"):
-            t += s * steps * 1.5
-        if cfg.get("md") and k == 0:
-            t += s * cfg.get("md_steps", 500) * 0.6
+        scale = SPEED.get(m, 0.03) / 0.016
+        for pid in plugin_ids:
+            if pid == "md" and k != 0:
+                continue
+            mod = properties.get_plugin(pid)
+            if mod is None:
+                continue
+            c = float(mod.PLUGIN["cost"](natoms, cfg)) * scale
+            if pid == "relax" and k == 0:
+                c *= n_poly
+            t += c
     return t
 
 
