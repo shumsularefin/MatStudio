@@ -1,0 +1,10 @@
+dist/
+build/
+__pycache__/
+*.py[cod]
+*$py.class
+runs/
+.pytest_cache/
+*.egg-info/
+.DS_Store
+Thumbs.db

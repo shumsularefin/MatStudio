@@ -1,0 +1,23 @@
+formula,note
+NdCuO3,your VASP material
+LaCuO3,known metal
+SrTiO3,band insulator
+BaTiO3,ferroelectric
+CsPbI3,halide perovskite PV
+CsSnI3,lead-free halide perovskite
+CsPbBr3,halide perovskite LED
+LaFeO3,photocatalyst
+BiVO4,photoanode
+CaWO4,scheelite
+ZnWO4,wolframite
+MgAl2O4,spinel
+Sr2RuO4,Ruddlesden-Popper
+Cs2AgBiBr6,double perovskite
+TiO2,photocatalyst
+ZnO,TCO
+GaAs,PV
+Bi2Te3,thermoelectric
+LiCoO2,battery cathode
+LaNiO3,metallic oxide
+NiO,OER
+MoS2,2D

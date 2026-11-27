@@ -1,0 +1,4 @@
+# Only needed to run the window from source or to build the .exe
+pywebview>=5
+psutil
+pyinstaller

@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MatScreen Studio</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <!-- ======================= title bar ======================= -->
+  <header class="titlebar pywebview-drag-region">
+    <div class="lights">
+      <span class="l-close" data-win="close" title="Close"></span>
+      <span class="l-min" data-win="minimize" title="Minimise"></span>
+      <span class="l-zoom" data-win="zoom" title="Full screen"></span>
+    </div>
+    <div class="title"><span class="spark">✻</span>MatScreen Studio<small id="tb-sub">ML screening of inorganic crystals</small></div>
+    <div class="tb-right">
+      <span class="pill idle" id="tb-state"><span class="dot"></span><span>Idle</span></span>
+      <button class="btn ghost icon-btn" id="theme-btn" title="Light / dark"></button>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- ======================= sidebar ======================= -->
+    <aside class="sidebar">
+      <div class="side-h">WORKSPACE</div>
+      <button class="nav active" data-view="new"><svg data-i="plus"></svg>New Screening</button>
+      <button class="nav" data-view="monitor"><svg data-i="pulse"></svg>Live Monitor<span class="badge acc hidden" id="nb-pct"></span></button>
+      <button class="nav" data-view="results"><svg data-i="table"></svg>Results<span class="badge hidden" id="nb-res"></span></button>
+      <button class="nav" data-view="history"><svg data-i="clock"></svg>History</button>
+      <div class="side-h">TOOLS</div>
+      <button class="nav" data-view="lab"><svg data-i="flask"></svg>Model Lab</button>
+      <button class="nav" data-view="models"><svg data-i="cube"></svg>Models</button>
+      <div class="side-h">SYSTEM</div>
+      <button class="nav" data-view="errors"><svg data-i="alert"></svg>Error Log<span class="badge red hidden" id="nb-err"></span></button>
+      <button class="nav" data-view="settings"><svg data-i="gear"></svg>Engine &amp; Settings</button>
+      <button class="nav" data-view="guide"><svg data-i="book"></svg>Guide</button>
+      <div class="side-foot">
+        <div class="mini-meter"><span>CPU</span><div class="bar"><i id="mm-cpu"></i></div><span id="mm-cpu-v" class="mono">–</span></div>
+        <div class="mini-meter"><span>RAM</span><div class="bar blue"><i id="mm-ram"></i></div><span id="mm-ram-v" class="mono">–</span></div>
+        <div class="hint" id="engine-foot">engine: checking…</div>
+      </div>
+    </aside>
+
+    <main class="content" id="content">
+      <!-- ======================= NEW SCREENING ======================= -->
+      <section class="view active" id="v-new">
+        <div class="head">
+          <div><h1>New screening</h1><div class="sub">Five steps: what to screen, what it is, what it is for, how hard to compute, where to save.</div></div>
+          <div class="row"><button class="btn" id="load-preset"><svg data-i="folder"></svg>Load settings…</button>
+            <button class="btn" id="save-preset"><svg data-i="save"></svg>Save settings</button></div>
+        </div>
+        <div class="welcome" id="welcome" style="margin-bottom:18px">
+          <b>✻ Welcome to MatScreen Studio</b><br>
+          <span class="muted">/help</span> new here? open the <a href="#" data-goto="guide">Guide</a> &nbsp;·&nbsp;
+          <span class="muted">/try</span> <a href="#" id="try-examples">load the example structures</a> (NdCuO3, SrTiO3, CaWO4, MoS2, MoS2/WS2 …) &nbsp;·&nbsp;
+          <span class="muted">cwd</span> <span id="welcome-out" class="faint"></span>
+        </div>
+        <div class="layout-run">
+          <div class="stack">
+            <!-- step 1 -->
+            <div class="card">
+              <div class="card-h"><span class="step-n">1</span><h2>Input</h2><span class="grow"></span>
+                <div class="seg" id="src-seg"><button data-v="structures" class="on">Structure files</button><button data-v="formulas">Formula list</button><button data-v="generator">Generator</button></div></div>
+              <div class="card-b">
+                <div id="src-structures" class="stack">
+                  <div class="field"><label>Folder (or single file) with crystal structures</label>
+                    <div class="path-row"><input class="input mono" id="in-path" placeholder="C:\path\to\structures"><button class="btn" data-pick="folder" data-target="in-path"><svg data-i="folder"></svg>Folder…</button><button class="btn" data-pick="file" data-target="in-path">File…</button></div>
+                    <div class="hint">Reads CIF, POSCAR / CONTCAR / *.vasp, vasprun.xml (last ionic step), xyz / extxyz, xsf, res, ASE traj, QE input…</div></div>
+                  <div class="row"><label class="switch"><input type="checkbox" id="in-recursive" checked><i></i>Include sub-folders</label>
+                    <div class="field grow" style="max-width:340px"><input class="input mono" id="in-pattern" placeholder="optional filter, e.g. *.cif; CONTCAR"></div></div>
+                </div>
+                <div id="src-formulas" class="stack hidden">
+                  <div class="field"><label>CSV / TXT / XLSX file with a column of formulas (optional)</label>
+                    <div class="path-row"><input class="input mono" id="in-ffile" placeholder="C:\path\to\formulas.csv"><button class="btn" data-pick="file" data-target="in-ffile">File…</button></div>
+                    <div class="row"><div class="field" style="width:220px"><input class="input" id="in-fcol" placeholder="column name (auto)"></div><a href="#" id="ex-formulas" class="hint">use examples/formulas.csv</a></div></div>
+                  <div class="field"><label>…and/or paste formulas (comma, space or new line separated)</label>
+                    <textarea class="input" id="in-ftext" placeholder="NdCuO3, LaNiO3, SrTiO3, CsPbI3, CaWO4, MoS2"></textarea></div>
+                </div>
+                <div id="src-generator" class="stack hidden">
+                  <div class="grid2">
+                    <div class="field"><label>Template</label>
+                      <select class="input" id="gen-preset">
+                        <option value="{A}{B}O3">ABO3 perovskite oxide</option>
+                        <option value="{A}{B}{X}3">ABX3 halide / chalcogenide perovskite</option>
+                        <option value="{A}2{B}{C}O6">A2BB'O6 double perovskite</option>
+                        <option value="{A}2{B}{C}{X}6">A2BB'X6 halide double perovskite</option>
+                        <option value="{A}{B}O4">ABO4 scheelite / wolframite</option>
+                        <option value="{A}{B}2O4">AB2O4 spinel</option>
+                        <option value="{A}2{B}O4">A2BO4 Ruddlesden–Popper (n=1)</option>
+                        <option value="{A}3{B}2O7">A3B2O7 Ruddlesden–Popper (n=2)</option>
+                        <option value="{M}{X}2">MX2 layered / 2D dichalcogenide</option>
+                        <option value="custom">Custom…</option>
+                      </select></div>
+                    <div class="field"><label>Template string</label><input class="input mono" id="gen-template" value="{A}{B}O3">
+                      <div class="hint">Put sites in braces: <code>{A}</code>, <code>{B}</code>… numbers after them are stoichiometry.</div></div>
+                  </div>
+                  <div id="gen-sites" class="stack"></div>
+                  <div class="row"><span class="hint">Quick add:</span><span id="gen-groups" class="row"></span></div>
+                  <label class="switch"><input type="checkbox" id="gen-cb" checked><i></i>Keep only charge-balanced compositions</label>
+                </div>
+                <div class="row" style="margin-top:14px"><button class="btn" id="scan-btn"><svg data-i="search"></svg>Preview inputs</button><span class="hint" id="scan-info"></span></div>
+                <div id="scan-out" class="hidden" style="margin-top:12px"></div>
+              </div>
+            </div>
+            <!-- step 2 -->
+            <div class="card">
+              <div class="card-h"><span class="step-n">2</span><h2>Material class</h2></div>
+              <div class="card-b">
+                <div class="grid2">
+                  <div class="field"><label>Structure family</label><select class="input" id="family"></select>
+                    <div class="hint">Auto-detect reads the stoichiometry (ABX3, ABO4, AB2X4…) and, for structure files, the dimensionality: monolayers, heterostructures and layered bulk are recognised automatically.</div></div>
+                  <div class="stack">
+                    <label class="switch"><input type="checkbox" id="auto2d" checked><i></i>2D mode: never relax across a vacuum gap</label>
+                    <label class="switch"><input type="checkbox" id="build-pv" checked><i></i>Build 3D structures for ABX3 formulas</label>
+                  </div>
+                </div>
+                <div id="poly-box" style="margin-top:12px">
+                  <div class="lbl">Perovskite tilt patterns to try (polymorph search, formula input only)</div>
+                  <div class="row" id="poly-chips" style="margin-top:6px"></div>
+                  <div class="hint">Each formula is built and relaxed in every selected Glazer pattern; the lowest-energy one is kept.</div>
+                </div>
+              </div>
+            </div>
+            <!-- step 3 -->
+            <div class="card">
+              <div class="card-h"><span class="step-n">3</span><h2>Target application</h2><span class="grow"></span><span class="hint">Click to select · first selected = ranking</span></div>
+              <div class="card-b">
+                <div id="apps"></div>
+                <div id="app-params" style="margin-top:14px"></div>
+                <details class="adv"><summary>Classification thresholds &amp; penalties</summary><div id="global-params" class="grid2"></div></details>
+              </div>
+            </div>
+            <!-- step 4 -->
+            <div class="card">
+              <div class="card-h"><span class="step-n">4</span><h2>Model &amp; calculation level</h2></div>
+              <div class="card-b">
+                <div class="tiles tiers" id="tiers"></div>
+                <details class="adv" id="adv-calc"><summary>Advanced calculation parameters</summary>
+                  <div class="stack">
+                    <div class="field"><label>Interatomic potentials used (override)</label><div class="row" id="model-chips"></div></div>
+                    <div class="grid3">
+                      <div class="field"><label>Force convergence f<sub>max</sub> (eV/Å)</label><input class="input" type="number" id="p-fmax" step="0.005" min="0.001"></div>
+                      <div class="field"><label>Max optimiser steps</label><input class="input" type="number" id="p-steps" step="50" min="10"></div>
+                      <div class="field"><label>Optimiser</label><select class="input" id="p-opt"><option>BFGS</option><option>FIRE</option><option>LBFGS</option><option>BFGSLineSearch</option><option>GPMin</option></select></div>
+                    </div>
+                    <div class="grid3">
+                      <label class="switch"><input type="checkbox" id="p-sym" checked><i></i>Keep symmetry while relaxing</label>
+                      <label class="switch"><input type="checkbox" id="p-cell" checked><i></i>Relax cell shape &amp; volume</label>
+                      <label class="switch"><input type="checkbox" id="p-rattle"><i></i>Stability (shake) test</label>
+                    </div>
+                    <div class="grid3">
+                      <label class="switch"><input type="checkbox" id="p-eos"><i></i>Bulk modulus (E–V curve)</label>
+                      <div class="field"><label>E–V points / volume strain</label><div class="row"><input class="input" type="number" id="p-eosn" value="7" min="5" style="width:70px"><input class="input" type="number" id="p-eoss" value="0.06" step="0.01" style="width:80px"></div></div>
+                      <label class="switch"><input type="checkbox" id="p-eosr"><i></i>Relax ions at each volume</label>
+                    </div>
+                    <div class="grid3">
+                      <label class="switch"><input type="checkbox" id="p-md"><i></i>Molecular dynamics stability</label>
+                      <div class="field"><label>MD temperature (K)</label><input class="input" type="number" id="p-mdT" value="300" step="50"></div>
+                      <div class="field"><label>MD steps (2 fs each)</label><input class="input" type="number" id="p-mdn" value="500" step="100"></div>
+                    </div>
+                    <div class="grid3">
+                      <div class="field"><label>Device</label><select class="input" id="p-dev"><option value="cpu">CPU</option><option value="cuda">GPU (CUDA)</option></select></div>
+                      <div class="field"><label>Precision</label><select class="input" id="p-dtype"><option value="float64">float64 (accurate, for relaxations)</option><option value="float32">float32 (≈2× faster)</option></select></div>
+                      <div class="field"><label>CPU threads: <b id="p-thr-v"></b></label><input type="range" id="p-thr" min="1" max="12" value="12"></div>
+                    </div>
+                    <div class="field"><label>Your own Model-Lab models to apply</label><div class="row" id="custom-chips"><span class="hint">none trained yet</span></div></div>
+                  </div>
+                </details>
+              </div>
+            </div>
+            <!-- step 5 -->
+            <div class="card">
+              <div class="card-h"><span class="step-n">5</span><h2>Output</h2></div>
+              <div class="card-b grid2">
+                <div class="field"><label>Output folder</label>
+                  <div class="path-row"><input class="input mono" id="out-dir"><button class="btn" data-pick="folder" data-target="out-dir"><svg data-i="folder"></svg>…</button></div>
+                  <div class="hint">A new sub-folder is created per run: results.csv, results.json, report.html, structures/*.cif, vasp_candidates/, run.log, errors.log</div></div>
+                <div class="stack">
+                  <div class="field"><label>Run name</label><input class="input" id="run-name" value="screening"></div>
+                  <div class="row"><div class="field"><label>Export top-N to VASP</label><input class="input" type="number" id="export-top" value="5" min="0" style="width:90px"></div>
+                    <div class="field"><label>Max items (0 = all)</label><input class="input" type="number" id="max-items" value="0" min="0" style="width:110px"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- summary -->
+          <div class="sticky stack">
+            <div class="card">
+              <div class="card-b">
+                <h2 style="margin-bottom:12px">Run summary</h2>
+                <dl class="kv" id="summary" style="grid-template-columns:110px 1fr"></dl>
+                <div style="margin-top:16px"><button class="btn primary big" id="run-btn"><svg data-i="play"></svg>Start screening</button></div>
+                <div class="hint" style="margin-top:8px;text-align:center"><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> to start</div>
+              </div>
+            </div>
+            <div class="card"><div class="card-b"><h3>What you will get</h3><ul class="why" id="you-get" style="margin-top:8px"></ul></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= MONITOR ======================= -->
+      <section class="view" id="v-monitor">
+        <div class="head">
+          <div><h1 id="mon-title">Live monitor</h1><div class="sub" id="mon-sub">No calculation running. Start one from <a href="#" data-goto="new">New Screening</a>.</div></div>
+          <div class="row">
+            <button class="btn" id="btn-pause" disabled><svg data-i="pause"></svg>Pause</button>
+            <button class="btn danger" id="btn-cancel" disabled><svg data-i="stop"></svg>Cancel</button>
+            <button class="btn" id="btn-folder" disabled><svg data-i="folder"></svg>Output folder</button>
+            <button class="btn primary" id="btn-view-res" disabled><svg data-i="table"></svg>Results</button>
+          </div>
+        </div>
+        <div class="grid4" style="grid-template-columns:1.25fr 1fr 1fr 1fr">
+          <div class="card stat" style="display:flex;gap:16px;align-items:center">
+            <div class="ring"><svg width="118" height="118" viewBox="0 0 118 118"><circle cx="59" cy="59" r="50" fill="none" stroke="var(--line)" stroke-width="10"/>
+              <circle id="ring-fg" cx="59" cy="59" r="50" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition:stroke-dashoffset .6s"/></svg>
+              <div class="rv"><div><b id="m-pct">0%</b><span>complete</span></div></div></div>
+            <div class="grow" style="min-width:0"><div class="k muted" style="font-size:11.5px">Current material</div>
+              <div style="font-weight:650;font-size:15px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="m-item">–</div>
+              <div class="hint" id="m-stage">–</div>
+              <div class="bar striped" style="margin-top:10px;height:6px"><i id="m-itembar"></i></div>
+              <div class="hint" style="margin-top:4px" id="m-items">0 / 0 materials</div></div>
+          </div>
+          <div class="card stat"><div class="k"><svg data-i="clock" style="width:13px"></svg>Time remaining</div><div class="v" id="m-eta">–</div><div class="s" id="m-eta-s">estimate refines as it runs</div></div>
+          <div class="card stat"><div class="k">Elapsed</div><div class="v" id="m-el">–</div><div class="s" id="m-rate">–</div></div>
+          <div class="card stat"><div class="k">Found so far</div><div class="v" id="m-found">–</div><div class="s" id="m-found-s">metals · semiconductors · insulators</div></div>
+        </div>
+        <div class="grid2" style="margin-top:16px;grid-template-columns:1.1fr 1fr">
+          <div class="card"><div class="card-h"><h2>CPU &amp; memory</h2><span class="grow"></span><div class="legend"><span><i style="background:var(--accent)"></i>system</span><span><i style="background:var(--blue)"></i>engine</span><span><i style="background:var(--green)"></i>RAM</span></div></div>
+            <div class="card-b"><div class="row" style="gap:26px">
+              <div><div class="hint">System CPU</div><div class="stat" style="padding:0"><div class="v" id="c-cpu">–</div></div></div>
+              <div><div class="hint">Engine process</div><div class="stat" style="padding:0"><div class="v" id="c-proc">–</div></div></div>
+              <div><div class="hint">RAM</div><div class="stat" style="padding:0"><div class="v" id="c-ram">–</div></div></div>
+              <div><div class="hint">Engine threads</div><div class="stat" style="padding:0"><div class="v" id="c-thr">–</div></div></div>
+            </div>
+            <canvas id="cpu-chart" height="120" style="margin-top:10px"></canvas>
+            <div class="cores" id="cores"></div></div></div>
+          <div class="card"><div class="card-h"><h2>Convergence</h2><span class="grow"></span><span class="hint mono" id="conv-label">–</span></div>
+            <div class="card-b"><canvas id="conv-chart" height="232"></canvas>
+              <div class="hint" style="margin-top:6px">Max force on any atom (log scale) per optimiser step. The run moves on when it drops below f<sub>max</sub> (dashed).</div></div></div>
+        </div>
+        <div class="term" style="margin-top:16px">
+          <div class="term-h"><span>●</span><span class="mono">engine log</span><span class="grow"></span>
+            <div class="seg" id="log-filter"><button data-v="all" class="on">all</button><button data-v="info">info</button><button data-v="warn">warnings</button><button data-v="error">errors</button><button data-v="engine">engine</button></div>
+            <label class="switch" style="color:var(--term-mut);font-size:11.5px"><input type="checkbox" id="log-follow" checked><i></i>follow</label>
+            <button class="btn ghost sm" id="log-copy" style="color:var(--term-mut)">copy</button></div>
+          <div class="term-b" id="log"></div>
+          <div class="term-status" id="term-status"><span class="spin">✻</span><span id="ts-text">Idle</span><span class="grow"></span><span class="k" id="ts-k"></span></div>
+        </div>
+      </section>
+
+      <!-- ======================= RESULTS ======================= -->
+      <section class="view" id="v-results">
+        <div class="head">
+          <div><h1>Results</h1><div class="sub" id="res-sub">Nothing loaded yet.</div></div>
+          <div class="row">
+            <button class="btn" id="res-load"><svg data-i="folder"></svg>Open run…</button>
+            <button class="btn" id="res-csv" disabled>results.csv</button>
+            <button class="btn" id="res-report" disabled><svg data-i="doc"></svg>HTML report</button>
+            <button class="btn" id="res-dir" disabled><svg data-i="folder"></svg>Folder</button>
+          </div>
+        </div>
+        <div class="grid4" id="res-cards" style="margin-bottom:16px"></div>
+        <div class="row" style="margin-bottom:12px">
+          <input class="input" id="res-q" placeholder="Search name, formula, family…" style="width:280px">
+          <div class="row" id="res-filter"></div>
+          <span class="grow"></span>
+          <span class="hint">Rank by</span><select class="input" id="res-app" style="width:230px"></select>
+        </div>
+        <div class="tbl-wrap"><table class="tbl" id="res-table"><thead></thead><tbody></tbody></table>
+          <div class="empty" id="res-empty"><div class="big">▦</div>Run a screening or open a previous run to see results here.</div></div>
+      </section>
+
+      <!-- ======================= HISTORY ======================= -->
+      <section class="view" id="v-history">
+        <div class="head"><div><h1>History</h1><div class="sub">Previous runs on this computer.</div></div><button class="btn" id="hist-refresh">Refresh</button></div>
+        <div class="list" id="hist"></div>
+      </section>
+
+      <!-- ======================= MODEL LAB ======================= -->
+      <section class="view" id="v-lab">
+        <div class="head"><div><h1>Model Lab</h1><div class="sub">Train your own composition → property model from any CSV (band gap, formation energy, T<sub>c</sub>, activity…). Saved models can be applied in screenings.</div></div></div>
+        <div class="layout-run">
+          <div class="stack">
+            <div class="card"><div class="card-h"><span class="step-n">1</span><h2>Training data</h2></div><div class="card-b stack">
+              <div class="field"><label>CSV or XLSX file</label><div class="path-row"><input class="input mono" id="lab-csv" placeholder="C:\data\my_property.csv"><button class="btn" data-pick="file" data-target="lab-csv">File…</button></div></div>
+              <div class="grid3"><div class="field"><label>Formula column</label><input class="input" id="lab-fcol" value="formula"></div>
+                <div class="field"><label>Target column</label><input class="input" id="lab-tcol" placeholder="e.g. band_gap"></div>
+                <div class="field"><label>Task</label><select class="input" id="lab-task"><option value="auto">Auto-detect</option><option value="regression">Regression (number)</option><option value="classification">Classification (label)</option></select></div></div>
+            </div></div>
+            <div class="card"><div class="card-h"><span class="step-n">2</span><h2>Algorithm &amp; hyper-parameters</h2></div><div class="card-b stack">
+              <div class="tiles" id="lab-algs" style="grid-template-columns:repeat(3,1fr)"></div>
+              <div class="grid3">
+                <div class="field"><label>Trees / iterations</label><input class="input" type="number" id="hp-n" value="300"></div>
+                <div class="field"><label>Max depth (blank = none)</label><input class="input" type="number" id="hp-depth"></div>
+                <div class="field"><label>Learning rate (boosting)</label><input class="input" type="number" id="hp-lr" value="0.1" step="0.01"></div>
+                <div class="field"><label>Neighbours (kNN)</label><input class="input" type="number" id="hp-k" value="5"></div>
+                <div class="field"><label>Hidden layers (MLP)</label><input class="input" id="hp-hidden" value="128,64"></div>
+                <div class="field"><label>Cross-validation folds</label><input class="input" type="number" id="hp-cv" value="5" min="2"></div>
+              </div>
+              <div class="field"><label>Model name</label><input class="input" id="lab-name" placeholder="my_model"></div>
+            </div></div>
+          </div>
+          <div class="sticky stack">
+            <div class="card"><div class="card-b stack">
+              <button class="btn primary big" id="lab-train"><svg data-i="play"></svg>Train model</button>
+              <div class="bar"><i id="lab-bar"></i></div><div class="hint" id="lab-stage">Progress is also shown in Live Monitor.</div>
+              <div id="lab-res"></div>
+              <canvas id="lab-parity" height="260" class="hidden"></canvas>
+            </div></div>
+            <div class="card"><div class="card-b stack"><h3>Built-in Lite band-gap model</h3><div class="hint" id="lite-card">–</div>
+              <button class="btn" id="lite-retrain">Retrain Lite model</button></div></div>
+            <div class="card"><div class="card-b"><h3>Saved models</h3><div class="list" id="lab-list" style="margin-top:8px"></div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= MODELS ======================= -->
+      <section class="view" id="v-models">
+        <div class="head"><div><h1>Models</h1><div class="sub">What each model is, what it was trained on, what it is good for.</div></div><button class="btn" id="models-refresh">Check again</button></div>
+        <div id="models-body" class="stack"></div>
+      </section>
+
+      <!-- ======================= ERRORS ======================= -->
+      <section class="view" id="v-errors">
+        <div class="head"><div><h1>Error log</h1><div class="sub">Problems with single materials never stop a run; they are listed here with the full technical trace.</div></div>
+          <div class="row"><button class="btn" id="err-open" disabled>Open errors.log</button><button class="btn" id="err-copy">Copy all</button></div></div>
+        <div class="list" id="errs"><div class="empty"><div class="big">✓</div>No errors.</div></div>
+      </section>
+
+      <!-- ======================= SETTINGS ======================= -->
+      <section class="view" id="v-settings">
+        <div class="head"><div><h1>Engine &amp; settings</h1><div class="sub">The engine is the Python environment that does the maths (PyTorch, MACE, scikit-learn…).</div></div></div>
+        <div class="grid2" style="align-items:start">
+          <div class="card"><div class="card-h"><h2>Calculation engine</h2></div><div class="card-b stack">
+            <div class="field"><label>Engine Python</label><select class="input mono" id="eng-sel"></select>
+              <div class="path-row"><input class="input mono" id="eng-path"><button class="btn" data-pick="file" data-target="eng-path">…</button></div>
+              <div class="hint">On this PC: <code>%USERPROFILE%\mlip-env\Scripts\python.exe</code>. On a new PC run <code>setup_engine.ps1</code> once.</div></div>
+            <div class="row"><button class="btn primary" id="eng-check">Check engine</button><button class="btn" id="eng-install" disabled>Install missing packages</button></div>
+            <div id="eng-out"></div>
+          </div></div>
+          <div class="stack">
+            <div class="card"><div class="card-h"><h2>Preferences</h2></div><div class="card-b stack">
+              <div class="field"><label>Default output folder</label><div class="path-row"><input class="input mono" id="set-out"><button class="btn" data-pick="folder" data-target="set-out">…</button></div></div>
+              <div class="field"><label>Appearance</label><div class="seg" id="theme-seg"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+              <div><button class="btn" id="set-save">Save preferences</button></div>
+            </div></div>
+            <div class="card"><div class="card-h"><h2>This computer</h2></div><div class="card-b"><dl class="kv" id="sysinfo"></dl></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= GUIDE ======================= -->
+      <section class="view guide" id="v-guide"></section>
+    </main>
+  </div>
+</div>
+
+<aside class="drawer" id="drawer"><div class="drawer-h"><div class="grow" id="dr-head"></div><button class="btn ghost icon-btn" id="dr-close">✕</button></div><div class="drawer-b" id="dr-body"></div></aside>
+<div class="toasts" id="toasts"></div>
+<script src="guide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

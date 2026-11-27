@@ -1,0 +1,13 @@
+# Calculation engine (install into the Python that does the maths)
+numpy
+scipy
+pandas
+scikit-learn
+joblib
+ase>=3.23
+pymatgen
+spglib
+psutil
+openpyxl
+mace-torch
+# torch is installed separately by setup_engine.ps1 (CPU or CUDA build)
