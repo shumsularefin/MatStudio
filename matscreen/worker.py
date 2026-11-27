@@ -181,6 +181,36 @@ def scan(cfg_path: str | Path) -> None:
     print(json.dumps({"ok": True, "n": len(items), "items": out}))
 
 
+def _probe_engine(py_path: str) -> dict:
+    """Probe an engine Python executable for version and availability without crashing."""
+    import shutil
+    import subprocess
+
+    if not py_path:
+        return {"path": py_path, "available": False, "python": None, "error": "not configured"}
+    if os.path.normcase(os.path.abspath(py_path)) == os.path.normcase(os.path.abspath(sys.executable)):
+        return {"path": py_path, "available": True, "python": sys.version.split()[0], "current": True}
+    if not Path(py_path).exists() and shutil.which(py_path) is None:
+        return {"path": py_path, "available": False, "python": None, "error": "executable not found"}
+    try:
+        flags = 0x08000000 if os.name == "nt" else 0
+        proc = subprocess.run(
+            [py_path, "-X", "utf8", "-c", "import sys; print(sys.version.split()[0])"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+            creationflags=flags,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            return {"path": py_path, "available": True, "python": proc.stdout.strip().splitlines()[-1], "current": False}
+        err = (proc.stderr or proc.stdout or f"exit code {proc.returncode}").strip()[:300]
+        return {"path": py_path, "available": False, "python": None, "error": err}
+    except Exception as e:
+        return {"path": py_path, "available": False, "python": None, "error": f"{type(e).__name__}: {e}"}
+
+
 def doctor() -> None:
     """Print JSON environment, package, model-backend, plugin, and source diagnostics."""
     import importlib
@@ -230,6 +260,13 @@ def doctor() -> None:
         info["lite_card"] = model_card()
     except Exception:
         info["lite_card"] = None
+    try:
+        from .models import load_engines_config
+
+        engines_cfg = load_engines_config()
+        info["engines"] = {name: _probe_engine(py) for name, py in engines_cfg.items()}
+    except Exception as e:
+        info["engines_error"] = str(e)
     print(json.dumps(info, default=str))
 
 

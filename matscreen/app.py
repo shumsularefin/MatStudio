@@ -92,6 +92,12 @@ def load_settings():
         cands = find_engine_candidates()
         # prefer an environment that already has mace
         s["engine_python"] = next((c for c in cands if "mlip-env" in c), cands[0] if cands else "")
+    engines = s.get("engines")
+    if not isinstance(engines, dict):
+        engines = {}
+    if not engines.get("default"):
+        engines["default"] = s.get("engine_python") or sys.executable
+    s["engines"] = engines
     return s
 
 
@@ -104,7 +110,7 @@ SETTINGS = load_settings()
 
 
 def engine_cmd(*args):
-    py = SETTINGS.get("engine_python") or sys.executable
+    py = (SETTINGS.get("engines") or {}).get("default") or SETTINGS.get("engine_python") or sys.executable
     return [py, "-u", "-X", "utf8", "-m", "matscreen.worker", *args]
 
 
@@ -540,11 +546,26 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/doctor":
                 if b.get("engine_python"):
                     SETTINGS["engine_python"] = b["engine_python"]
+                    SETTINGS.setdefault("engines", {})["default"] = b["engine_python"]
                 return self._send(200, run_engine_once(["doctor"], timeout=240))
             if u.path == "/api/install":
                 return self._send(200, install_packages(b.get("packages") or []))
             if u.path == "/api/settings":
                 SETTINGS.update({k: v for k, v in b.items() if k in ("engine_python", "output_dir", "theme")})
+                if isinstance(b.get("engines"), dict):
+                    merged = dict(SETTINGS.get("engines") or {})
+                    for k, v in b["engines"].items():
+                        if isinstance(k, str):
+                            if v:
+                                merged[k] = str(v)
+                            else:
+                                merged.pop(k, None)
+                    merged.setdefault("default", SETTINGS.get("engine_python") or sys.executable)
+                    SETTINGS["engines"] = merged
+                    if "default" in b["engines"] and b["engines"]["default"]:
+                        SETTINGS["engine_python"] = str(b["engines"]["default"])
+                elif "engine_python" in b and b["engine_python"]:
+                    SETTINGS.setdefault("engines", {})["default"] = str(b["engine_python"])
                 save_settings(SETTINGS)
                 return self._send(200, SETTINGS)
             if u.path == "/api/pick":

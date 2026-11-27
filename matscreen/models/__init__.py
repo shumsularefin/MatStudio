@@ -2,11 +2,22 @@
 from __future__ import annotations
 
 import importlib
+import json
+import os
 import pkgutil
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 from types import ModuleType
 
 _BACKENDS: dict[str, ModuleType] = {}
+_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+
+class EngineError(RuntimeError):
+    """Raised when a model's configured Python engine is missing or fails."""
 
 
 def _discover(refresh: bool = False) -> dict[str, ModuleType]:
@@ -66,9 +77,143 @@ def all_models(refresh: bool = False) -> dict[str, dict]:
     return out
 
 
-def load_calc(model_key: str, device: str = "cpu", dtype: str = "float64"):
-    """Load an ASE calculator for `model_key` via its registered backend."""
-    return backend_for_model(model_key).load_calc(model_key, device, dtype)
+def _settings_path() -> Path:
+    return Path.home() / ".matscreen" / "settings.json"
+
+
+def load_engines_config(settings_path: Path | None = None) -> dict[str, str]:
+    """Load `{engine_name: python_path}` from settings.json, ensuring `'default'` exists."""
+    p = settings_path or _settings_path()
+    data: dict = {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    raw = data.get("engines")
+    engines: dict[str, str] = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(k, str) and isinstance(v, str) and v.strip():
+                engines[k] = v.strip()
+    if not engines.get("default"):
+        fallback = data.get("engine_python")
+        engines["default"] = str(fallback).strip() if isinstance(fallback, str) and fallback.strip() else sys.executable
+    return engines
+
+
+def _same_python(path_a: str, path_b: str) -> bool:
+    return os.path.normcase(os.path.abspath(path_a)) == os.path.normcase(os.path.abspath(path_b))
+
+
+def engine_for(model_key: str, engines_cfg: dict[str, str] | None = None) -> str:
+    """Resolve the Python executable path configured for `model_key`'s backend engine."""
+    mod = backend_for_model(model_key)
+    tag = str(mod.BACKEND.get("engine") or "default")
+    cfg = load_engines_config() if engines_cfg is None else dict(engines_cfg)
+    py = cfg.get(tag)
+    if py:
+        return str(py)
+    if tag == "default":
+        return sys.executable
+    raise EngineError(f"Engine {tag!r} required by model {model_key!r} is not configured in settings.engines.")
+
+
+def load_calc(model_key: str, device: str = "cpu", dtype: str = "float64", engines_cfg: dict[str, str] | None = None):
+    """Load an ASE calculator in-process when `model_key` uses the current/default engine."""
+    mod = backend_for_model(model_key)
+    tag = str(mod.BACKEND.get("engine") or "default")
+    if tag != "default":
+        py = engine_for(model_key, engines_cfg=engines_cfg)
+        if not _same_python(py, sys.executable):
+            raise EngineError(
+                f"Model {model_key!r} requires engine {tag!r} ({py}), not current Python ({sys.executable}). "
+                "Use run_in_engine() for cross-engine execution."
+            )
+    return mod.load_calc(model_key, device, dtype)
+
+
+def run_in_engine(
+    model_key: str,
+    atoms,
+    device: str = "cpu",
+    dtype: str = "float64",
+    engines_cfg: dict[str, str] | None = None,
+    timeout: int = 300,
+) -> tuple[object, dict]:
+    """Evaluate `atoms` with `model_key` in its configured engine via subprocess + extxyz."""
+    from ase.io import read as ase_read
+    from ase.io import write as ase_write
+
+    py = engine_for(model_key, engines_cfg=engines_cfg)
+    if not Path(py).exists() and shutil.which(py) is None:
+        raise EngineError(f"Python executable for model {model_key!r} does not exist: {py}")
+
+    root = Path(__file__).resolve().parent.parent.parent
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(root) + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+
+    with tempfile.TemporaryDirectory(prefix="ms_eng_") as tmp:
+        tmp_dir = Path(tmp)
+        in_xyz = tmp_dir / "in.extxyz"
+        out_xyz = tmp_dir / "out.extxyz"
+        out_json = tmp_dir / "out.json"
+        ase_write(str(in_xyz), atoms, format="extxyz")
+        cmd = [
+            py,
+            "-X",
+            "utf8",
+            "-c",
+            "import sys; from matscreen.models import _subprocess_main; _subprocess_main(sys.argv[1:])",
+            model_key,
+            str(in_xyz),
+            str(out_xyz),
+            str(out_json),
+            device,
+            dtype,
+        ]
+        proc = subprocess.run(
+            cmd,
+            cwd=str(root),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            creationflags=_NO_WINDOW,
+        )
+        if proc.returncode != 0 or not out_json.exists() or not out_xyz.exists():
+            tail = (proc.stderr or proc.stdout or f"exit code {proc.returncode}").strip()[-1500:]
+            raise EngineError(f"Cross-engine call for {model_key!r} failed ({py}): {tail}")
+        result = json.loads(out_json.read_text(encoding="utf-8"))
+        out_atoms = ase_read(str(out_xyz), format="extxyz")
+        return out_atoms, result
+
+
+def _subprocess_main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    model_key, in_xyz, out_xyz, out_json, device, dtype = args[:6]
+    from ase.io import read as ase_read
+    from ase.io import write as ase_write
+
+    atoms = ase_read(in_xyz, format="extxyz")
+    calc = backend_for_model(model_key).load_calc(model_key, device, dtype)
+    atoms.calc = calc
+    caps = capabilities(model_key)
+    res: dict = {"model": model_key}
+    if "energy" in caps:
+        res["energy"] = float(atoms.get_potential_energy())
+    if "forces" in caps:
+        res["forces"] = atoms.get_forces().tolist()
+    if "stress" in caps:
+        try:
+            res["stress"] = atoms.get_stress().tolist()
+        except Exception:
+            pass
+    ase_write(out_xyz, atoms, format="extxyz")
+    Path(out_json).write_text(json.dumps(res), encoding="utf-8")
 
 
 def capabilities(model_key: str) -> set[str]:
