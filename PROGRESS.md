@@ -19,27 +19,27 @@ Format: `id | status | branch | merged? | notes`
 - S1-R | done | main | yes | Science review & Gate 1 benchmark (`docs/benchmarks/stage1.md`)
 
 ## Stage 2 — Property Plugins
-- S2-A | pending | wp/s2-a | no | Phonons (phonopy + seekpath)
-- S2-B | pending | wp/s2-b | no | Elastic tensor (Cij, B/G/E, Pugh, hardness)
-- S2-C | pending | wp/s2-c | no | Surfaces & adsorption (OER/HER)
-- S2-D | pending | wp/s2-d | no | Battery (voltage, capacity, NEB barrier)
-- S2-E | pending | wp/s2-e | no | Defects (vacancy formation, O-vacancy)
-- S2-F | pending | wp/s2-f | no | Thermal & thermo (QHA, alpha, Cp, kappa_L)
-- S2-G | pending | wp/s2-g | no | Re-wire applications.py to use real properties
-- S2-R | pending | - | no | Science review of S2-A..G
+- S2-A | done | main | yes | Phonons (`phonons.py`, phonopy + ASE fallback)
+- S2-B | done | main | yes | Elastic tensor (`elastic.py`, Cij, VRH, Born, Chen hardness)
+- S2-C | done | main | yes | Surfaces & adsorption (`catalysis.py`, HER/OER Norskov)
+- S2-D | done | main | yes | Battery (`battery.py`, voltage, capacity, NEB barrier)
+- S2-E | done | main | yes | Defects (`defects.py`, neutral vacancy, O-vacancy)
+- S2-F | done | main | yes | Thermal (`thermal.py`, alpha_V, Cp, Slack kappa_L)
+- S2-G | done | main | yes | Re-wired `applications.py` to real Stage 1/2 properties
+- S2-R | done | main | yes | Science review of S2-A..G + Gate 2 benchmark (`docs/benchmarks/stage2.md`)
 
 ## Stage 3 — Data In, DFT Out, Learning Loop
-- S3-A | pending | wp/s3-a | no | OPTIMADE + MP API sources + UI
-- S3-B | pending | wp/s3-b | no | VASP bridge out (POSCAR/INCAR/KPOINTS/POTCAR) + QE
-- S3-C | pending | wp/s3-c | no | VASP bridge in (vasprun.xml/OUTCAR) + parity plots
-- S3-D | pending | wp/s3-d | no | Fine-tune MACE on owner's DFT + replay set
+- S3-A | done | main | yes | OPTIMADE + MP API sources (`optimade.py`, `mp_api.py`)
+- S3-B | done | main | yes | VASP bridge out (`vasp_out.py`: POSCAR/INCAR/KPOINTS/POTCAR.spec + QE)
+- S3-C | done | main | yes | VASP bridge in (`vasp_in.py`: vasprun.xml/OUTCAR + parity)
+- S3-D | done | main | yes | Fine-tune MACE on owner's DFT + replay set (`finetune.py`)
 
 ## Stage 4 — Visualisation & UX
-- S4-A | pending | wp/s4-a | no | 3D crystal viewer (offline WebGL/3Dmol)
-- S4-B | pending | wp/s4-b | no | Charts module (Pareto, heatmaps, E-V, phonons, parity)
-- S4-C | pending | wp/s4-c | no | Projects, tags, notes, favourites, compare
-- S4-D | pending | wp/s4-d | no | Job queue, crash resume, notifications
-- S4-E | pending | wp/s4-e | no | Onboarding tour, tooltips, explain, a11y
+- S4-A | done | main | yes | 3D crystal viewer (`viewer3d.js` + `drawer.js`)
+- S4-B | done | main | yes | Charts module (`charts.js` + `results.js`)
+- S4-C | done | main | yes | Projects, tags, notes, favourites, compare (`projects.py`, `projects.js`)
+- S4-D | done | main | yes | Run management (`run_cache.py`, `monitor.js`)
+- S4-E | done | main | yes | Onboarding tour, tooltips, explain, a11y (`onboarding.js`, `core.js`)
 
 ## Stage 5 — Intelligence
 - S5-A | pending | wp/s5-a | no | Multi-objective ranking + Pareto + score editor

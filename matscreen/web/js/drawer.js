@@ -73,13 +73,45 @@
     return `<div class="sec-t">Extra properties</div>` + kv(pairs);
   }
 
+  let activeViewer = null;
+
+  function ensureViewer3D() {
+    if (window.MatViewer3D) return Promise.resolve(window.MatViewer3D);
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-mv3d]');
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.MatViewer3D));
+        existing.addEventListener("error", () => reject(new Error("Failed to load viewer3d.js")));
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = "js/viewer3d.js";
+      s.dataset.mv3d = "1";
+      s.onload = () => resolve(window.MatViewer3D);
+      s.onerror = () => reject(new Error("Failed to load viewer3d.js"));
+      document.head.appendChild(s);
+    });
+  }
+
+  function cifApiUrl(path) {
+    return `/api/file?path=${encodeURIComponent(path)}`;
+  }
+
   function closeDrawer() {
+    if (activeViewer) {
+      activeViewer.destroy();
+      activeViewer = null;
+    }
     $("#drawer").classList.remove("open");
     store.emit("drawer:select", null);
   }
 
   function openDrawer(r) {
     if (!r) return;
+    if (activeViewer) {
+      activeViewer.destroy();
+      activeViewer = null;
+    }
     store.emit("drawer:select", r);
     const META = store.META;
     const RES = store.RES;
@@ -109,7 +141,21 @@
         ["Mulliken χ", r.chi_eV + " eV"],
       ]) + `<div style="margin-top:10px">${bandSVG(r)}</div>`;
     }
-    h += `<div class="sec-t">Structure</div>` + kv([
+    const relaxedPath = r.cif ? (RES.runDir ? `${RES.runDir.replace(/[\\\/]+$/, "")}\\${r.cif.replace(/^[\\\/]+/, "")}` : r.cif) : null;
+    const relaxedUrl = relaxedPath ? cifApiUrl(relaxedPath) : null;
+    const inputUrl = r.input_file && /\.cif$/i.test(r.input_file) ? cifApiUrl(r.input_file) : null;
+    const initialUrl = relaxedUrl || inputUrl;
+
+    h += `<div class="sec-t">Structure</div>`;
+    if (initialUrl) {
+      if (relaxedUrl && inputUrl) {
+        h += `<div class="row" style="margin-bottom:8px"><div class="seg" id="dr-cif-seg"><button type="button" data-v="relaxed" class="on">Relaxed</button><button type="button" data-v="input">Input</button></div></div>`;
+      }
+      h += `<div id="dr-viewer" style="margin-bottom:12px"></div>`;
+    } else {
+      h += `<div class="hint" style="margin-bottom:10px;padding:10px 12px;border:1px dashed var(--line-2);border-radius:10px">3D preview unavailable (no CIF structure for this entry).</div>`;
+    }
+    h += kv([
       ["Family", esc(r.family_label)],
       ["Dimensionality", esc(r.dimensionality)],
       ["Layers", r.layer_formulas ? esc(r.layer_formulas.join(" / ")) : null],
@@ -168,6 +214,26 @@
     $("#dr-body").innerHTML = h;
     $$("#dr-body [data-open]").forEach((b) => (b.onclick = () => api("/api/open", { path: b.dataset.open }).catch((e) => toast("Cannot open", e.message, "error"))));
     $("#dr-copy").onclick = () => { navigator.clipboard.writeText(JSON.stringify(r, null, 1)); toast("Copied", "", "ok"); };
+    const viewerEl = $("#dr-viewer");
+    if (viewerEl && initialUrl) {
+      const safeName = (r.name || "structure").replace(/[^\w.-]+/g, "_");
+      ensureViewer3D().then((mv) => {
+        if (!$("#dr-viewer")) return;
+        activeViewer = mv.mount(viewerEl, initialUrl, { filename: `${safeName}.cif` });
+        const seg = $("#dr-cif-seg");
+        if (seg && activeViewer) {
+          $$("button", seg).forEach((btn) => {
+            btn.onclick = () => {
+              $$("button", seg).forEach((x) => x.classList.toggle("on", x === btn));
+              const nextUrl = btn.dataset.v === "input" ? inputUrl : relaxedUrl;
+              activeViewer.setCif(nextUrl);
+            };
+          });
+        }
+      }).catch((e) => {
+        if (viewerEl) viewerEl.innerHTML = `<div class="hint">${esc(e.message)}</div>`;
+      });
+    }
     $("#drawer").classList.add("open");
   }
 

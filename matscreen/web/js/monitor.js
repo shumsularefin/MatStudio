@@ -148,6 +148,113 @@
     if ($("#v-monitor")?.classList.contains("active")) drawCPU();
   }
 
+  let prevJobState = null;
+
+  function notifyJobDone(j) {
+    if (!j || (j.state !== "completed" && j.state !== "failed")) return;
+    if (typeof Notification === "undefined") return;
+    const cfg = j.cfg || {};
+    const name = cfg.run_name || cfg.model_name || (j.kind === "train" ? "Training" : "Screening");
+    const title = j.state === "completed" ? `${name} completed` : `${name} failed`;
+    const body = j.state === "completed"
+      ? `${j.n_results || 0} results ready${j.n_errors ? ` (${j.n_errors} errors)` : ""}.`
+      : (j.error || `${j.n_errors || 0} errors encountered.`);
+    const fire = () => {
+      try {
+        new Notification(title, { body });
+      } catch (_) {
+        /* ignore notification errors in restricted webviews */
+      }
+    };
+    if (Notification.permission === "granted") {
+      fire();
+    } else if (Notification.permission === "default" && typeof Notification.requestPermission === "function") {
+      try {
+        Notification.requestPermission().then((perm) => {
+          if (perm === "granted") fire();
+        }).catch(() => {});
+      } catch (_) {
+        /* ignore */
+      }
+    }
+  }
+
+  function ensureResumeBadge() {
+    let badge = $("#mon-resume-badge");
+    if (badge) return badge;
+    const title = $("#mon-title");
+    if (!title) return null;
+    badge = document.createElement("span");
+    badge.id = "mon-resume-badge";
+    badge.className = "pill hidden";
+    badge.style.marginTop = "4px";
+    badge.style.fontSize = "11px";
+    title.insertAdjacentElement("afterend", badge);
+    return badge;
+  }
+
+  function updateResumeBadge(j) {
+    const badge = ensureResumeBadge();
+    if (!badge) return;
+    const cachedHits = Number(j.cached_hits ?? j.plan?.cached_hits ?? 0);
+    const resumed = Boolean(j.resumed || j.resume_from || j.plan?.resumed || j.progress?.resumed || cachedHits > 0);
+    badge.classList.toggle("hidden", !resumed);
+    if (resumed) {
+      badge.className = "pill running";
+      badge.innerHTML = `<span class="dot"></span><span>${cachedHits > 0 ? `Resumed · ${cachedHits} cached` : "Resumed from cache"}</span>`;
+    }
+  }
+
+  function ensureQueueCard() {
+    let card = $("#mon-queue-card");
+    if (card) return card;
+    const view = $("#v-monitor");
+    const term = view?.querySelector(".term");
+    if (!view) return null;
+    card = document.createElement("div");
+    card.id = "mon-queue-card";
+    card.className = "card";
+    card.style.marginTop = "16px";
+    card.innerHTML = `
+      <div class="card-h">
+        <h2>Queued jobs</h2>
+        <span class="grow"></span>
+        <span class="hint mono" id="mon-queue-count">0 queued</span>
+      </div>
+      <div class="card-b" id="mon-queue-list"></div>
+    `;
+    if (term) view.insertBefore(card, term);
+    else view.appendChild(card);
+    return card;
+  }
+
+  function renderQueue(j) {
+    ensureQueueCard();
+    const listEl = $("#mon-queue-list");
+    const countEl = $("#mon-queue-count");
+    if (!listEl || !countEl) return;
+    const queue = Array.isArray(j?.queue) && j.queue.length
+      ? j.queue
+      : (Array.isArray(store.queue) ? store.queue : (Array.isArray(store.job?.queue) ? store.job.queue : []));
+    countEl.textContent = `${queue.length} queued`;
+    if (!queue.length) {
+      listEl.innerHTML = `<div class="hint">No queued jobs.</div>`;
+      return;
+    }
+    listEl.innerHTML = queue.map((q, idx) => {
+      const name = esc(q.name || q.run_name || q.id || `Job ${idx + 1}`);
+      const meta = [q.tier, Array.isArray(q.models) ? q.models.join(", ") : q.model].filter(Boolean).map(esc).join(" · ");
+      const st = esc(q.status || "queued");
+      return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);align-items:center">
+        <span class="mono hint" style="width:24px">#${idx + 1}</span>
+        <b style="font-size:13px">${name}</b>
+        ${meta ? `<span class="hint" style="margin-left:8px">${meta}</span>` : ""}
+        <span class="grow"></span>
+        <span class="pill" style="font-size:11px">${st}</span>
+      </div>`;
+    }).join("");
+  }
+
   function updateMonitor(j) {
     const p = j.progress || {};
     const running = ["starting", "running", "paused", "cancelling"].includes(j.state);
@@ -185,12 +292,22 @@
     $("#ts-k").textContent = running ? `${Math.floor(pct)}% · ${fmtTime(p.eta_s)} left · ${j.n_errors} errors` : `${j.n_results} results · ${j.n_errors} errors`;
     $("#term-status .spin").style.visibility = running && j.state !== "paused" ? "visible" : "hidden";
     $("#conv-label").textContent = j.opt_label ? j.opt_label.replace("|", " · ") : "–";
+    updateResumeBadge(j);
+    renderQueue(j);
+    if (prevJobState !== null && prevJobState !== j.state && (j.state === "completed" || j.state === "failed")) {
+      notifyJobDone(j);
+    }
+    prevJobState = j.state;
     drawConv();
   }
 
-  store.on("job:reset", () => { if ($("#log")) $("#log").innerHTML = ""; });
+  store.on("job:reset", () => {
+    prevJobState = null;
+    if ($("#log")) $("#log").innerHTML = "";
+  });
   store.on("job:logs", appendLogs);
   store.on("sys:update", ({ sys }) => updateSys(sys));
+  store.on("queue:update", () => renderQueue(null));
   store.on("theme:changed", () => setTimeout(drawCharts, 20));
   store.on("window:resize", drawCharts);
 
@@ -200,6 +317,7 @@
     icon: "pulse",
     group: "WORKSPACE",
     render() {
+      renderQueue(null);
       $("#btn-pause").onclick = () => api("/api/control", { action: store.job.lastState === "paused" ? "resume" : "pause" });
       $("#btn-cancel").onclick = () => {
         if (confirm("Cancel the running calculation? Results finished so far are kept.")) api("/api/control", { action: "cancel" });

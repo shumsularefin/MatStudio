@@ -87,13 +87,14 @@
   }
 
   function paramTip(p) {
-    return p.help || p.desc || p.description || p.tooltip || `${p.label || ""}${p.unit ? ` (${p.unit})` : ""}`;
+    if (!p) return "";
+    return p.help || p.desc || p.description || p.tooltip || `${p.label || ""}${p.unit ? ` (${p.unit})` : ""}`.trim();
   }
 
   function sliderHTML(id, p, val) {
     const v = val ?? p.default;
     const tip = paramTip(p);
-    const info = tip ? ` <span class="faint" title="${esc(tip)}" style="cursor:help">ⓘ</span>` : "";
+    const info = tip ? ` <span class="faint info-tip" title="${esc(tip)}" aria-label="${esc(tip)}" tabindex="0" role="note" style="cursor:help">ⓘ</span>` : "";
     if (p.options && Array.isArray(p.options)) {
       const opts = p.options.map((o) => {
         const ov = typeof o === "object" ? o.value : o;
@@ -144,14 +145,37 @@
     }
     if (!$(`.nav[data-view="${v.id}"]`)) {
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "nav";
       btn.dataset.view = v.id;
-      btn.innerHTML = `<svg data-i="${esc(v.icon || "cube")}"></svg>${esc(v.label || v.id)}`;
+      btn.setAttribute("aria-label", v.label || v.id);
+      btn.innerHTML = `<svg data-i="${esc(v.icon || "cube")}" aria-hidden="true"></svg>${esc(v.label || v.id)}`;
       const foot = $(".side-foot");
       $(".sidebar").insertBefore(btn, foot);
       paintIcons(btn);
     }
     return root;
+  }
+
+  function enhanceA11y() {
+    if (!$("#ms-a11y-css")) {
+      const st = document.createElement("style");
+      st.id = "ms-a11y-css";
+      st.textContent = `.nav:focus-visible,.btn:focus-visible,.info-tip:focus-visible,.tile:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px;}`;
+      document.head.appendChild(st);
+    }
+    const sb = $(".sidebar");
+    if (sb) {
+      if (!sb.getAttribute("role")) sb.setAttribute("role", "navigation");
+      if (!sb.getAttribute("aria-label")) sb.setAttribute("aria-label", "Primary navigation");
+    }
+    $$(".nav").forEach((n) => {
+      if (!n.getAttribute("type")) n.type = "button";
+      const label = n.dataset.label || n.textContent.replace(/\s+/g, " ").trim();
+      if (!n.getAttribute("aria-label") && label) n.setAttribute("aria-label", label);
+      if (n.classList.contains("active")) n.setAttribute("aria-current", "page");
+      else n.removeAttribute("aria-current");
+    });
   }
 
   function registerView(spec) {
@@ -160,7 +184,12 @@
   }
 
   function go(viewId) {
-    $$(".nav").forEach((n) => n.classList.toggle("active", n.dataset.view === viewId));
+    $$(".nav").forEach((n) => {
+      const active = n.dataset.view === viewId;
+      n.classList.toggle("active", active);
+      if (active) n.setAttribute("aria-current", "page");
+      else n.removeAttribute("aria-current");
+    });
     $$(".view").forEach((v) => v.classList.toggle("active", v.id === "v-" + viewId));
     const content = $("#content");
     if (content) content.scrollTop = 0;
@@ -180,7 +209,8 @@
     const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
     const btn = $("#theme-btn");
     if (btn) {
-      btn.innerHTML = `<svg data-i="${dark ? "sun" : "moon"}" style="width:16px;height:16px"></svg>`;
+      btn.innerHTML = `<svg data-i="${dark ? "sun" : "moon"}" style="width:16px;height:16px" aria-hidden="true"></svg>`;
+      btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
       paintIcons(btn);
     }
     $$("#theme-seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === t));
@@ -321,14 +351,19 @@
       if (typeof v.render === "function") v.render(root, store);
     });
 
+    enhanceA11y();
     store.emit("app:ready", store);
+    if (window.MatOnboarding && typeof window.MatOnboarding.init === "function") {
+      window.MatOnboarding.init(store, window.Core);
+    }
     setInterval(poll, 800);
     poll();
     store.emit("engine:check", { quiet: true });
   }
 
+  window.MatOnboarding = window.MatOnboarding || {};
   window.Core = {
     $, $$, esc, fmtNum, fmtTime, api, toast, ICONS, paintIcons, kv, css, prepCanvas,
-    sliderHTML, bindSliders, registerView, go, applyTheme, init,
+    paramTip, sliderHTML, bindSliders, registerView, go, applyTheme, enhanceA11y, init,
   };
 })();
