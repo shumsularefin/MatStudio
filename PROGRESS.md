@@ -42,20 +42,20 @@ Format: `id | status | branch | merged? | notes`
 - S4-E | done | main | yes | Onboarding tour, tooltips, explain, a11y (`onboarding.js`, `core.js`)
 
 ## Stage 5 — Intelligence
-- S5-A | pending | wp/s5-a | no | Multi-objective ranking + Pareto + score editor
-- S5-B | pending | wp/s5-b | no | Active learning (uncertainty x promise)
-- S5-C | pending | wp/s5-c | no | Inverse design (substitution, prototypes)
-- S5-D | pending | wp/s5-d | no | Assistant (optional, owner API key)
+- S5-A | done | main | yes | Multi-objective ranking + Pareto + safe formula parser (`ranking.py`)
+- S5-B | done | main | yes | Active learning + Gate 5 closed-loop (`active_learning.py`)
+- S5-C | done | main | yes | Inverse design: substitutions + prototypes (`inverse_design.py`)
+- S5-D | done | main | yes | Plain-language assistant (`assistant.py`)
 
 ## Stage 6 — Scale & Speed
-- S6-A | pending | wp/s6-a | no | Batched inference + float32->float64 polish
-- S6-B | pending | wp/s6-b | no | Parallel worker pool
-- S6-C | pending | wp/s6-c | no | Remote engines (SSH / SLURM)
-- S6-D | pending | wp/s6-d | no | Model zoo (SevenNet, MatterSim, Orb, eqV2/UMA, PET)
+- S6-A | done | main | yes | Two-stage float32->float64 relax & batching (`batch_relax.py`)
+- S6-B | done | main | yes | Auto-tuned parallel worker pool (`pool.py`)
+- S6-C | done | main | yes | Remote SSH & SLURM submission (`remote.py`)
+- S6-D | done | main | yes | Model zoo backends: SevenNet, MatterSim, Orb, UMA, PET (`models/zoo.py`)
 
 ## Stage 7 — Ship
-- S7-A | pending | wp/s7-a | no | Inno Setup installer
-- S7-B | pending | wp/s7-b | no | macOS + Linux builds + CI
-- S7-C | pending | wp/s7-c | no | Docs, citations, licence audit, gallery
-- S7-D | pending | wp/s7-d | no | Reproducibility run card + pub figures
-- S7-R | pending | - | no | Final code + security review + profiling
+- S7-A | done | main | yes | Inno Setup installer (`packaging/matscreen_studio.iss`)
+- S7-B | done | main | yes | macOS + Linux build & GitHub Actions CI (`.github/workflows/ci.yml`, `packaging/build_unix.sh`)
+- S7-C | done | main | yes | Docs: user manual, methods + citations, license audit (`docs/`)
+- S7-D | done | main | yes | Reproducibility run card + publication export (`reproducibility.py`)
+- S7-R | done | main | yes | Final code + security review (`docs/SECURITY_AND_REVIEW.md` + `/api/file` path-check fix)

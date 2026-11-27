@@ -11,3 +11,12 @@ psutil
 openpyxl
 mace-torch
 # torch is installed separately by setup_engine.ps1 (CPU or CUDA build)
+
+# Optional scientific & SOTA extensions (install into default or py312 engine):
+# phonopy seekpath phono3py        # full harmonic/BTE phonons & kappa_L
+# torch-dftd                       # PBE-D3BJ van der Waals dispersion
+# chgnet                           # spin-polarized MLIP + magmoms (py312)
+# alignn                           # JARVIS OptB88vdW/MBJ structure gaps (py312)
+# icet                             # SQS disordered supercells
+# sevenn mattersim orb-models fairchem-core pet-mad grace-tensorpotential  # Stage 6 model zoo (py312)
+# cuequivariance cuequivariance-torch  # 10-30x CUDA GPU speedup for MACE

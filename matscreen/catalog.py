@@ -361,4 +361,21 @@ PLUGINS_META = {
         },
         "default_in_tiers": ["heavy", "ensemble"],
     },
+    "dispersion": {
+        "id": "dispersion",
+        "label": "van der Waals / D3 dispersion",
+        "group": "Stability",
+        "needs": ["relaxed_structure"],
+        "after": ["relax"],
+        "params": {
+            "rcut_A": _p("Dispersion cutoff", 12.0, 6.0, 20.0, 1.0, "Å"),
+        },
+        "outputs": {
+            "E_disp_eV_atom": ("Dispersion energy per atom", "eV/atom"),
+            "E_disp_total_eV": ("Total dispersion energy", "eV"),
+            "disp_method": ("Dispersion method", ""),
+            "vdw_significant": ("Significant vdW contribution", ""),
+        },
+        "default_in_tiers": ["heavy", "ensemble"],
+    },
 }

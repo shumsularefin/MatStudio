@@ -497,9 +497,20 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/runs":
                 return self._send(200, list_runs())
             if u.path == "/api/file":
-                p = Path(q["path"])
+                p = Path(q["path"]).resolve()
                 if p.suffix.lower() not in (".html", ".csv", ".json", ".log", ".txt", ".cif"):
                     return self._send(403, {"error": "not allowed"})
+                allowed_roots = [
+                    Path.cwd().resolve(),
+                    (Path.home() / "Documents" / "MatScreen Studio").resolve(),
+                    (Path.home() / ".matscreen").resolve(),
+                ]
+                if JOB and JOB.get("run_dir"):
+                    allowed_roots.append(Path(JOB["run_dir"]).resolve())
+                if not any(root == p or root in p.parents for root in allowed_roots):
+                    return self._send(403, {"error": "path outside allowed roots"})
+                if not p.is_file():
+                    return self._send(404, {"error": "not found"})
                 ctype = mimetypes.guess_type(str(p))[0] or "text/plain"
                 return self._send(200, p.read_bytes(), ctype + "; charset=utf-8")
             # static files

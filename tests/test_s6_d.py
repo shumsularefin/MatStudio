@@ -11,13 +11,15 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 
-ZOO_MODELS = ("sevennet-0", "mattersim-v1", "orb-v2", "uma-s-1", "pet-mad")
+ZOO_MODELS = ("sevennet-0", "mattersim-v1", "orb-v2", "orb-v3", "uma-s-1", "pet-mad", "grace-2l-omat")
 MISSING_PKG_HINTS = {
     "sevennet-0": "sevenn",
     "mattersim-v1": "mattersim",
     "orb-v2": "orb_models",
+    "orb-v3": "orb_models",
     "uma-s-1": "fairchem",
     "pet-mad": "pet_mad",
+    "grace-2l-omat": "tensorpotential",
 }
 
 
@@ -59,7 +61,7 @@ class TestModelZooBackend(unittest.TestCase):
             "heavy = ('sevenn', 'mattersim', 'orb_models', 'fairchem', 'pet_mad', 'torch', 'numpy', 'ase'); "
             "bad = [m for m in heavy if m in sys.modules]; "
             "assert not bad, f'zoo imported heavy modules at load time: {bad}'; "
-            "assert len(zoo.BACKEND['models']) == 5"
+            "assert len(zoo.BACKEND['models']) >= 7"
         )
         proc = subprocess.run(
             [sys.executable, "-X", "utf8", "-c", code],

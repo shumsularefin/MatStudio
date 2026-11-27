@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} (Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.12", "3.14"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install PyTorch (CPU) on Linux/Windows
+        if: matrix.os != 'macos-latest'
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install PyTorch on macOS
+        if: matrix.os == 'macos-latest'
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch
+
+      - name: Install engine and GUI requirements
+        run: |
+          pip install -r requirements-engine.txt
+          pip install -r requirements-gui.txt
+
+      - name: Check Unix build script syntax
+        if: matrix.os != 'windows-latest'
+        run: bash -n packaging/build_unix.sh
+
+      - name: Run unit tests (--no-smoke)
+        run: python -X utf8 tools/check.py --no-smoke
+
+      - name: Cache MACE and MatScreen models
+        id: model-cache
+        if: matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/mace
+            ~/.matscreen/models
+          key: matscreen-models-${{ runner.os }}-v1
+
+      - name: Run full check (including smoke test) when models are cached
+        if: (matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest') && steps.model-cache.outputs.cache-hit == 'true'
+        run: python -X utf8 tools/check.py

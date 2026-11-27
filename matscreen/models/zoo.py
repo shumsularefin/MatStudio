@@ -59,6 +59,26 @@ BACKEND: dict[str, Any] = {
             "engine": "py312",
             "download": True,
         },
+        "orb-v3": {
+            "label": "Orb-v3 (OMat24)",
+            "arg": "orb_v3_conservative_inf_omat",
+            "size": "L",
+            "trained_on": "OMat24 + MPtrj + Alexandria",
+            "params": "~25 M",
+            "license": "Apache-2.0",
+            "engine": "py312",
+            "download": True,
+        },
+        "grace-2l-omat": {
+            "label": "GRACE-2L-OMAT",
+            "arg": "GRACE-2L-OMAT",
+            "size": "L",
+            "trained_on": "OMat24",
+            "params": "~14 M",
+            "license": "ASL (academic use)",
+            "engine": "py312",
+            "download": True,
+        },
     },
 }
 
@@ -126,12 +146,38 @@ def _load_pet_mad(model_key: str, arg: str, device: str, dtype: str):
     return PETMADCalculator(version=arg, device=device)
 
 
+def _load_orb_v3(model_key: str, arg: str, device: str, dtype: str):
+    try:
+        from orb_models.forcefield import pretrained
+        from orb_models.forcefield.calculator import ORBCalculator
+    except ImportError as exc:
+        raise ImportError(
+            f"orb_models is not installed; cannot load {model_key!r}. "
+            "Install with `pip install orb-models` in the 'py312' engine."
+        ) from exc
+    fn = getattr(pretrained, arg, None) or pretrained.orb_v3_conservative_inf_omat
+    return ORBCalculator(fn(device=device), device=device)
+
+
+def _load_grace(model_key: str, arg: str, device: str, dtype: str):
+    try:
+        from tensorpotential.calculator import grace_fm
+    except ImportError as exc:
+        raise ImportError(
+            f"grace-tensorpotential is not installed; cannot load {model_key!r}. "
+            "Install with `pip install grace-tensorpotential` in the 'py312' engine."
+        ) from exc
+    return grace_fm(arg)
+
+
 _LOADERS = {
     "sevennet-0": _load_sevennet,
     "mattersim-v1": _load_mattersim,
     "orb-v2": _load_orb,
+    "orb-v3": _load_orb_v3,
     "uma-s-1": _load_uma,
     "pet-mad": _load_pet_mad,
+    "grace-2l-omat": _load_grace,
 }
 
 
