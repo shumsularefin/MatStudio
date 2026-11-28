@@ -52,6 +52,8 @@ shutil.copytree(
 shutil.copy(root / "requirements-engine.txt", stage / "requirements-engine.txt")
 if (root / "setup_engine.ps1").exists():
     shutil.copy(root / "setup_engine.ps1", stage / "setup_engine.ps1")
+if (root / "setup_engine.sh").exists():
+    shutil.copy(root / "setup_engine.sh", stage / "setup_engine.sh")
 PYEOF
 
 EXCLUDES=(

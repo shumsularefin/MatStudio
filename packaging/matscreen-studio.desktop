@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MatScreen Studio
+Comment=ML screening of inorganic crystals
+Exec=MatScreen Studio
+Icon=matscreen
+Terminal=false
+Categories=Science;Chemistry;Physics;
+StartupNotify=true
