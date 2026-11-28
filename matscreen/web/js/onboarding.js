@@ -49,11 +49,24 @@
     const style = document.createElement("style");
     style.id = "ms-onboarding-css";
     style.textContent = `
-      .ms-tour-spotlight {
-        outline: 2px solid var(--accent) !important;
-        outline-offset: 4px;
-        box-shadow: 0 0 0 6px var(--accent-soft) !important;
-        border-radius: 10px;
+      .ms-tour-backdrop {
+        position: fixed; inset: 0; background: transparent;
+        z-index: 79;
+      }
+      .ms-tour-spotlight-box {
+        position: fixed; pointer-events: none; z-index: 80;
+        border: 2px solid var(--accent);
+        border-radius: 12px;
+        box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 0 4px var(--accent-soft);
+        transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+      }
+      .ms-tour-card {
+        position: fixed; z-index: 82;
+        width: min(400px, 92vw); max-height: 82vh; overflow-y: auto;
+        background: var(--card); color: var(--ink);
+        border: 1px solid var(--line-2); border-radius: var(--r-lg, 16px);
+        box-shadow: var(--shadow-lg); padding: 18px 20px;
+        transition: top 0.2s ease, left 0.2s ease;
       }
       .ms-modal-backdrop {
         position: fixed; inset: 0; background: rgba(0, 0, 0, 0.36);
@@ -112,20 +125,69 @@
   }
 
   function clearSpotlight() {
-    document.querySelectorAll(".ms-tour-spotlight").forEach((el) => el.classList.remove("ms-tour-spotlight"));
+    const sp = document.getElementById("ms-tour-spotlight-box");
+    if (sp) sp.remove();
   }
 
   function closeTour(save = false) {
     clearSpotlight();
+    window.removeEventListener("resize", positionTour);
     const el = document.getElementById("ms-tour-modal");
     if (el) el.remove();
+    const card = document.getElementById("ms-tour-card");
+    if (card) card.remove();
     if (save) markTourDone();
+  }
+
+  function positionTour() {
+    const step = TOUR_STEPS[tourStep];
+    const card = document.getElementById("ms-tour-card");
+    if (!step || !card) return;
+    const target = step.selector ? document.querySelector(step.selector) : null;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const cw = card.offsetWidth || 380;
+    const ch = card.offsetHeight || 200;
+
+    let sp = document.getElementById("ms-tour-spotlight-box");
+    if (target) {
+      const r = target.getBoundingClientRect();
+      const pad = 6;
+      if (!sp) {
+        sp = document.createElement("div");
+        sp.id = "ms-tour-spotlight-box";
+        sp.className = "ms-tour-spotlight-box";
+        document.body.appendChild(sp);
+      }
+      sp.style.top = `${Math.max(4, r.top - pad)}px`;
+      sp.style.left = `${Math.max(4, r.left - pad)}px`;
+      sp.style.width = `${Math.min(vw - 8, r.width + pad * 2)}px`;
+      sp.style.height = `${Math.min(vh - 8, r.height + pad * 2)}px`;
+
+      // Place card beside or below/above the target without covering it
+      let top = r.bottom + 14;
+      let left = Math.max(16, Math.min(vw - cw - 16, r.left));
+      if (r.width < vw * 0.4 && r.right + cw + 24 < vw) {
+        left = r.right + 16;
+        top = Math.max(16, Math.min(vh - ch - 16, r.top));
+      } else if (r.width < vw * 0.4 && r.left - cw - 24 > 0) {
+        left = r.left - cw - 16;
+        top = Math.max(16, Math.min(vh - ch - 16, r.top));
+      } else if (top + ch > vh - 16) {
+        top = Math.max(16, r.top - ch - 14);
+      }
+      card.style.top = `${Math.max(16, Math.min(vh - ch - 16, top))}px`;
+      card.style.left = `${Math.max(16, Math.min(vw - cw - 16, left))}px`;
+    } else {
+      clearSpotlight();
+      card.style.top = `${Math.max(16, (vh - ch) / 2)}px`;
+      card.style.left = `${Math.max(16, (vw - cw) / 2)}px`;
+    }
   }
 
   function renderTourStep() {
     const step = TOUR_STEPS[tourStep];
     if (!step) return closeTour(true);
-    clearSpotlight();
 
     if (step.view && window.Core && typeof window.Core.go === "function") {
       window.Core.go(step.view);
@@ -133,50 +195,61 @@
 
     const target = step.selector ? document.querySelector(step.selector) : null;
     if (target) {
-      target.classList.add("ms-tour-spotlight");
-      try { target.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { }
+      try { target.scrollIntoView({ block: "center", behavior: "instant" }); } catch (e) { }
     }
 
     let modal = document.getElementById("ms-tour-modal");
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "ms-tour-modal";
-      modal.className = "ms-modal-backdrop";
-      modal.setAttribute("role", "dialog");
-      modal.setAttribute("aria-modal", "true");
-      modal.setAttribute("aria-labelledby", "ms-tour-title");
+      modal.className = "ms-tour-backdrop";
       document.body.appendChild(modal);
+    }
+
+    let card = document.getElementById("ms-tour-card");
+    if (!card) {
+      card = document.createElement("div");
+      card.id = "ms-tour-card";
+      card.className = "ms-tour-card";
+      card.setAttribute("role", "dialog");
+      card.setAttribute("aria-modal", "true");
+      card.setAttribute("aria-labelledby", "ms-tour-title");
+      document.body.appendChild(card);
     }
 
     const isFirst = tourStep === 0;
     const isLast = tourStep === TOUR_STEPS.length - 1;
-    modal.innerHTML = `
-      <div class="ms-modal-card">
-        <div class="ms-modal-head">
-          <span class="ms-step-pill">Step ${tourStep + 1} of ${TOUR_STEPS.length}</span>
-          <button type="button" class="btn ghost sm" id="ms-tour-skip" aria-label="Skip guided tour">Skip tour</button>
-        </div>
-        <h2 id="ms-tour-title">${esc(step.title)}</h2>
-        <p style="margin:10px 0 0;color:var(--ink-2)">${esc(step.body)}</p>
-        <div class="ms-modal-foot">
-          <button type="button" class="btn" id="ms-tour-prev" ${isFirst ? "disabled" : ""}>Back</button>
-          <div class="row">
-            <button type="button" class="btn primary" id="ms-tour-next">${isLast ? "Finish" : "Next"}</button>
-          </div>
+    card.innerHTML = `
+      <div class="ms-modal-head">
+        <span class="ms-step-pill">Step ${tourStep + 1} of ${TOUR_STEPS.length}</span>
+        <button type="button" class="btn ghost sm" id="ms-tour-skip" aria-label="Skip guided tour">Skip tour</button>
+      </div>
+      <h2 id="ms-tour-title">${esc(step.title)}</h2>
+      <p style="margin:10px 0 0;color:var(--ink-2)">${esc(step.body)}</p>
+      <div class="ms-modal-foot">
+        <button type="button" class="btn" id="ms-tour-prev" ${isFirst ? "disabled" : ""}>Back</button>
+        <div class="row">
+          <button type="button" class="btn primary" id="ms-tour-next">${isLast ? "Finish" : "Next"}</button>
         </div>
       </div>
     `;
 
-    modal.querySelector("#ms-tour-skip").onclick = () => closeTour(true);
-    modal.querySelector("#ms-tour-prev").onclick = () => {
+    card.querySelector("#ms-tour-skip").onclick = () => closeTour(true);
+    card.querySelector("#ms-tour-prev").onclick = () => {
       if (tourStep > 0) { tourStep -= 1; renderTourStep(); }
     };
-    modal.querySelector("#ms-tour-next").onclick = () => {
+    card.querySelector("#ms-tour-next").onclick = () => {
       if (isLast) closeTour(true);
       else { tourStep += 1; renderTourStep(); }
     };
-    modal.onclick = (e) => { if (e.target === modal) closeTour(true); };
-    modal.querySelector("#ms-tour-next").focus();
+    modal.onclick = () => closeTour(true);
+
+    window.removeEventListener("resize", positionTour);
+    window.addEventListener("resize", positionTour);
+    requestAnimationFrame(() => {
+      positionTour();
+      card.querySelector("#ms-tour-next")?.focus();
+    });
   }
 
   function startTour(stepIndex = 0) {
