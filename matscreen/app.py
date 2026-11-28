@@ -137,6 +137,118 @@ def run_engine_once(args, timeout=300):
 
 
 # ============================================================================= system monitor
+
+# ---- GPU telemetry (zero-dependency: ctypes NVML primary, nvidia-smi fallback) ----
+import ctypes
+import ctypes.util
+
+_nvml = None          # ctypes handle, set once
+_nvml_failed = False  # skip retries after first failure
+
+
+def _init_nvml():
+    """Try to load the NVML shared library once.  Returns True on success."""
+    global _nvml, _nvml_failed
+    if _nvml is not None:
+        return True
+    if _nvml_failed:
+        return False
+    try:
+        if os.name == "nt":
+            # Windows: nvml.dll is usually in System32 or beside the driver
+            _nvml = ctypes.WinDLL("nvml.dll")
+        else:
+            path = ctypes.util.find_library("nvidia-ml") or "libnvidia-ml.so.1"
+            _nvml = ctypes.CDLL(path)
+        rc = _nvml.nvmlInit_v2()
+        if rc != 0:
+            _nvml = None
+            _nvml_failed = True
+            return False
+        return True
+    except Exception:
+        _nvml_failed = True
+        return False
+
+
+def _probe_gpu_nvml():
+    """Read GPU metrics via NVML ctypes.  Returns dict or None."""
+    if not _init_nvml():
+        return None
+    try:
+        # device handle for GPU 0
+        handle = ctypes.c_void_p()
+        if _nvml.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(handle)) != 0:
+            return None
+
+        # name
+        buf = ctypes.create_string_buffer(256)
+        _nvml.nvmlDeviceGetName(handle, buf, 256)
+        name = buf.value.decode("utf-8", errors="replace").strip() or None
+
+        # utilisation
+        class _Util(ctypes.Structure):
+            _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
+        util = _Util()
+        gpu_pct = None
+        if _nvml.nvmlDeviceGetUtilizationRates(handle, ctypes.byref(util)) == 0:
+            gpu_pct = float(util.gpu)
+
+        # memory
+        class _Mem(ctypes.Structure):
+            _fields_ = [("total", ctypes.c_ulonglong), ("free", ctypes.c_ulonglong), ("used", ctypes.c_ulonglong)]
+        mem = _Mem()
+        vram_used = vram_total = vram_pct = None
+        if _nvml.nvmlDeviceGetMemoryInfo(handle, ctypes.byref(mem)) == 0:
+            vram_used = round(mem.used / 1024**3, 2)
+            vram_total = round(mem.total / 1024**3, 1)
+            vram_pct = round(mem.used / max(mem.total, 1) * 100, 1)
+
+        return {"gpu_available": True, "gpu_name": name, "gpu_util": gpu_pct,
+                "vram_used_gb": vram_used, "vram_total_gb": vram_total, "vram_pct": vram_pct,
+                "gpu_source": "nvml"}
+    except Exception:
+        return None
+
+
+def _probe_gpu_smi():
+    """Fallback: parse nvidia-smi CSV output.  Returns dict or None."""
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5,
+            creationflags=NO_WINDOW if os.name == "nt" else 0,
+        )
+        if r.returncode != 0 or not r.stdout.strip():
+            return None
+        parts = [p.strip() for p in r.stdout.strip().split("\n")[0].split(",")]
+        if len(parts) < 4:
+            return None
+        name = parts[0] if parts[0] and parts[0] != "[N/A]" else None
+        gpu_util = float(parts[1]) if parts[1] not in ("", "[N/A]", "[Not Supported]") else None
+        mem_used = float(parts[2]) if parts[2] not in ("", "[N/A]", "[Not Supported]") else None  # MiB
+        mem_total = float(parts[3]) if parts[3] not in ("", "[N/A]", "[Not Supported]") else None  # MiB
+        vram_used = round(mem_used / 1024, 2) if mem_used is not None else None
+        vram_total = round(mem_total / 1024, 1) if mem_total is not None else None
+        vram_pct = round(mem_used / max(mem_total, 1) * 100, 1) if mem_used is not None and mem_total else None
+        return {"gpu_available": True, "gpu_name": name, "gpu_util": gpu_util,
+                "vram_used_gb": vram_used, "vram_total_gb": vram_total, "vram_pct": vram_pct,
+                "gpu_source": "nvidia-smi"}
+    except Exception:
+        return None
+
+
+def _gpu_unavailable():
+    return {"gpu_available": False, "gpu_name": None, "gpu_util": None,
+            "vram_used_gb": None, "vram_total_gb": None, "vram_pct": None, "gpu_source": None}
+
+
+def probe_gpu():
+    """Return GPU telemetry dict.  Always returns a dict (never raises)."""
+    return _probe_gpu_nvml() or _probe_gpu_smi() or _gpu_unavailable()
+
+
 class SysMon:
     def __init__(self):
         self.hist = collections.deque(maxlen=300)
@@ -162,8 +274,14 @@ class SysMon:
                     d["freq_mhz"] = round(f.current) if f else None
                 except Exception:
                     pass
+                # GPU telemetry (never disrupts CPU/RAM)
+                try:
+                    d.update(probe_gpu())
+                except Exception:
+                    d.update(_gpu_unavailable())
                 self.latest = d
-                self.hist.append({"t": d["t"], "cpu": d["cpu"], "proc_cpu": d.get("proc_cpu"), "ram": d["ram_pct"]})
+                self.hist.append({"t": d["t"], "cpu": d["cpu"], "proc_cpu": d.get("proc_cpu"),
+                                  "ram": d["ram_pct"], "gpu": d.get("gpu_util")})
             except Exception:
                 pass
 
@@ -445,6 +563,14 @@ def system_info():
         import platform
         d["cpu_name"] = platform.processor() or platform.machine()
         d["platform"] = platform.platform()
+    except Exception:
+        pass
+    # Static GPU metadata (non-breaking, optional)
+    try:
+        g = probe_gpu()
+        if g.get("gpu_available"):
+            d["gpu_name"] = g.get("gpu_name")
+            d["vram_total_gb"] = g.get("vram_total_gb")
     except Exception:
         pass
     return d

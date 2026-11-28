@@ -241,6 +241,28 @@
             <div class="card-b"><canvas id="conv-chart" height="232"></canvas>
               <div class="hint" style="margin-top:6px">Max force on any atom (log scale) per optimiser step. The run moves on when it drops below f<sub>max</sub> (dashed).</div></div></div>
         </div>
+        <!-- GPU card -->
+        <div class="card" id="mon-gpu-card" style="margin-top:16px">
+          <div class="card-h">
+            <h2>GPU</h2><span class="grow"></span>
+            <span class="pill idle" id="g-state"><span class="dot"></span><span>Unavailable</span></span>
+          </div>
+          <div class="card-b">
+            <div class="grid4">
+              <div><div class="hint">Utilisation</div>
+                <div class="stat" style="padding:0"><div class="v" id="g-util">–</div></div>
+                <div class="bar" style="margin-top:6px;height:6px"><i id="g-util-bar"></i></div></div>
+              <div><div class="hint">VRAM</div>
+                <div class="stat" style="padding:0"><div class="v" id="g-vram">–</div></div>
+                <div class="bar blue" style="margin-top:6px;height:6px"><i id="g-vram-bar"></i></div></div>
+              <div><div class="hint">GPU</div>
+                <div class="stat" style="padding:0"><div class="v" id="g-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px"><span id="g-name-s">–</span></div></div></div>
+              <div><div class="hint">Compute device</div>
+                <div class="stat" style="padding:0"><div class="v" id="g-dev"><span id="g-dev-s">CPU</span></div></div></div>
+            </div>
+          </div>
+        </div>
+
         <div class="term" style="margin-top:16px">
           <div class="term-h"><span>●</span><span class="mono">engine log</span><span class="grow"></span>
             <div class="seg" id="log-filter"><button data-v="all" class="on">all</button><button data-v="info">info</button><button data-v="warn">warnings</button><button data-v="error">errors</button><button data-v="engine">engine</button></div>

@@ -129,6 +129,55 @@
     drawConv();
   }
 
+  function updateGPU(s, job) {
+    // GPU card — always runs, independent of s.cpu
+    const avail = !!s.gpu_available;
+    const pill = $("#g-state");
+    if (pill) {
+      pill.className = avail ? "pill running" : "pill idle";
+      pill.innerHTML = `<span class="dot"></span><span>${avail ? "Active" : "Unavailable"}</span>`;
+    }
+    const fmtPct = (v) => (v != null && isFinite(v)) ? Math.round(v) + "<small>%</small>" : "–";
+    const el = (id) => $(id);
+
+    el("#g-util").innerHTML = fmtPct(s.gpu_util);
+    const ub = el("#g-util-bar");
+    if (ub) ub.style.width = (avail && s.gpu_util != null ? Math.min(100, Math.max(0, s.gpu_util)) : 0) + "%";
+
+    if (s.vram_used_gb != null && s.vram_total_gb != null) {
+      el("#g-vram").innerHTML = `${s.vram_used_gb}<small>/ ${s.vram_total_gb} GB</small>`;
+    } else {
+      el("#g-vram").innerHTML = "–";
+    }
+    const vb = el("#g-vram-bar");
+    if (vb) vb.style.width = (avail && s.vram_pct != null ? Math.min(100, Math.max(0, s.vram_pct)) : 0) + "%";
+
+    const nameEl = el("#g-name-s");
+    if (nameEl) {
+      const gn = s.gpu_name || "–";
+      nameEl.textContent = gn;
+      nameEl.parentElement.title = gn;
+    }
+
+    // Active compute device: reflect job config / doctor / GPU state
+    const devEl = el("#g-dev-s");
+    if (devEl) {
+      let dev = "CPU";
+      if (job && job.cfg && job.cfg.device) {
+        dev = job.cfg.device.toUpperCase();
+      } else if (store.DOCTOR && store.DOCTOR.cuda) {
+        dev = "CUDA";
+      } else if (avail) {
+        dev = "CUDA";
+      }
+      devEl.textContent = dev;
+    }
+
+    // Muted styling when unavailable
+    const card = el("#mon-gpu-card");
+    if (card) card.classList.toggle("gpu-inactive", !avail);
+  }
+
   function updateSys(s) {
     if (s.cpu !== undefined) {
       $("#mm-cpu").style.width = s.cpu + "%";
@@ -145,6 +194,8 @@
       }
       (s.per_core || []).forEach((v, i) => (cores.children[i].firstChild.style.height = v + "%"));
     }
+    // GPU update — independent of s.cpu guard
+    updateGPU(s, store.job);
     if ($("#v-monitor")?.classList.contains("active")) drawCPU();
   }
 
