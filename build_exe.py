@@ -27,7 +27,14 @@ if stage.exists():
 shutil.copytree(ROOT / "matscreen", stage / "matscreen", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 shutil.copytree(ROOT / "examples", stage / "examples", ignore=shutil.ignore_patterns("__pycache__"))
 shutil.copy(ROOT / "setup_engine.ps1", stage / "setup_engine.ps1")
+if (ROOT / "setup_engine.sh").exists():
+    shutil.copy(ROOT / "setup_engine.sh", stage / "setup_engine.sh")
 shutil.copy(ROOT / "requirements-engine.txt", stage / "requirements-engine.txt")
+if "--offline" in sys.argv[1:]:
+    mace_cache = Path.home() / ".cache" / "mace"
+    if mace_cache.exists():
+        shutil.copytree(mace_cache, stage / "models_cache", dirs_exist_ok=True)
+        print(f"Bundled offline MACE cache from {mace_cache}")
 
 cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
        "--name", "MatScreen Studio", "--icon", str(ROOT / "assets" / "matscreen.ico"),

@@ -43,7 +43,7 @@ MLIP_MODELS = {
                            "license": "ASL (academic use)", "cache": "maceomat0mediummodel"},
     "mace-mp-0-large": {"label": "MACE-MP-0 large", "arg": "large", "size": "XL",
                         "trained_on": "MPtrj, 1.6 M structures", "params": "~16 M",
-                        "license": "MIT", "cache": "MACE_MPtrj_2022.9.model", "download": True},
+                        "license": "MIT", "cache": "MACE_MPtrj_20229model", "download": True},
 }
 
 TIERS = {

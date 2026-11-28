@@ -30,10 +30,23 @@ class Cancelled(Exception):
 _calc_cache: dict = {}
 
 
-def model_cached(key: str) -> bool:
+def _bundled_model_path(cache_name: str | None):
     from pathlib import Path
+    if not cache_name:
+        return None
+    for base in (
+        Path.home() / ".cache" / "mace",
+        Path(__file__).resolve().parent.parent / "models_cache",
+    ):
+        p = base / cache_name
+        if p.exists():
+            return p
+    return None
+
+
+def model_cached(key: str) -> bool:
     c = MLIP_MODELS[key].get("cache")
-    return bool(c) and (Path.home() / ".cache" / "mace" / c).exists()
+    return _bundled_model_path(c) is not None
 
 
 def has_cuequivariance() -> bool:
@@ -73,15 +86,17 @@ def load_calc(key: str, device="cpu", dtype="float64"):
     if k not in _calc_cache:
         from mace.calculators import mace_mp
         use_cueq = str(device).startswith("cuda") and has_cuequivariance()
+        local_p = _bundled_model_path(MLIP_MODELS[key].get("cache"))
+        model_arg = str(local_p) if (local_p and not (Path.home() / ".cache" / "mace" / MLIP_MODELS[key].get("cache", "")).exists()) else MLIP_MODELS[key]["arg"]
         try:
             _calc_cache[k] = mace_mp(
-                model=MLIP_MODELS[key]["arg"],
+                model=model_arg,
                 device=device,
                 default_dtype=dtype,
                 enable_cueq=use_cueq,
             )
         except TypeError:
-            _calc_cache[k] = mace_mp(model=MLIP_MODELS[key]["arg"], device=device, default_dtype=dtype)
+            _calc_cache[k] = mace_mp(model=model_arg, device=device, default_dtype=dtype)
     return _calc_cache[k]
 
 

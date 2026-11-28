@@ -42,7 +42,7 @@ Write-Host "Installing ML / materials packages ..."
 
 if (-not $SkipModels) {
     Write-Host "Downloading MACE models (one time, ~250 MB) ..."
-    & $pyexe -c "from mace.calculators import mace_mp; [mace_mp(model=m, device='cpu') for m in ('small','medium','medium-mpa-0','medium-omat-0')]; print('models ready')"
+    & $pyexe -c "from mace.calculators import mace_mp; [mace_mp(model=m, device='cpu') for m in ('small','medium','medium-mpa-0','medium-omat-0','large')]; print('models ready')"
 }
 Write-Host "Training the Lite band-gap model (one time, ~2-3 min) ..."
 $env:PYTHONPATH = $here
