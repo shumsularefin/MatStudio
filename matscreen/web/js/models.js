@@ -31,7 +31,12 @@
 
     Object.entries(META.models).forEach(([k, m]) => {
       const cached = d?.models?.[k]?.cached;
-      h += `<div class="card"><div class="card-b"><div class="row"><h2>${esc(m.label)}</h2><span class="grow"></span><span class="pill ${cached ? "completed" : "idle"}">${cached ? "on disk" : m.download ? "downloads on first use" : "not found"}</span></div>
+      const pillTitle = cached
+        ? "Model weights are cached locally on disk (works offline)."
+        : m.download
+          ? "Not cached on disk yet — automatically downloads (~200 MB) the first time you run a job with this model."
+          : "Model weights not found on disk.";
+      h += `<div class="card"><div class="card-b"><div class="row"><h2>${esc(m.label)}</h2><span class="grow"></span><span class="pill ${cached ? "completed" : "idle"}" title="${esc(pillTitle)}">${cached ? "on disk" : m.download ? "downloads on first use" : "not found"}</span></div>
         ${kv([["Type", "MACE equivariant message-passing interatomic potential"], ["Trained on", esc(m.trained_on)], ["Parameters", esc(m.params)], ["Size class", esc(m.size)], ["Licence", esc(m.license)]])}
         <p class="hint">Gives energies, forces and stresses (PBE-level quality) for 89 elements. Does not predict band gaps.</p></div></div>`;
     });

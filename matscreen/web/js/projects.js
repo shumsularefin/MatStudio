@@ -539,7 +539,7 @@
   registerView({
     id: "projects",
     label: "Projects & Compare",
-    icon: "📁",
+    icon: "folder",
     group: "Workspace",
     render() {
       syncFromServer().then(render);
