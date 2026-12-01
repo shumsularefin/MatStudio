@@ -231,8 +231,13 @@ def model_cached(model_key: str) -> bool:
                 return True
         return False
     if model_key == "mattersim-v1":
-        md = home / ".cache" / "mattersim"
-        return md.exists() and any(md.glob("**/*"))
+        for md in (
+            home / ".local" / "mattersim" / "pretrained_models",
+            home / ".cache" / "mattersim",
+        ):
+            if md.exists() and any(md.glob("**/*.pth")):
+                return True
+        return False
     if model_key == "uma-s-1":
         hf = home / ".cache" / "huggingface" / "hub"
         return hf.exists() and any(hf.glob("*facebook*"))

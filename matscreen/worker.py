@@ -214,6 +214,7 @@ def _probe_engine(py_path: str) -> dict:
 def doctor() -> None:
     """Print JSON environment, package, model-backend, plugin, and source diagnostics."""
     import importlib
+    import shutil
     import subprocess
 
     info = {
@@ -310,6 +311,43 @@ def doctor() -> None:
                             info["packages"][k] = f"{name}:{ver}"
                 except Exception as exc:
                     info[f"probe_err_{name}"] = f"{type(exc).__name__}: {exc}"
+        if sys.platform == "win32" and shutil.which("wsl"):
+            still_missing = [k for k, v in info["packages"].items() if v is None]
+            wsl_cmd = (
+                "if [ -x \"$HOME/dft-hpc/bin/python\" ]; then "
+                "\"$HOME/dft-hpc/bin/python\" -c \"import importlib.metadata as im, json; "
+                "vers = {d.metadata['Name'].lower().replace('-', '_'): d.version for d in im.distributions() if d.metadata.get('Name')}; "
+                "print('PKGS:' + json.dumps(vers))\"; fi; "
+                "for b in \"$HOME/alamode-env/bin/alm\" \"$HOME/dft-hpc/bin/wannier90.x\" \"$HOME/dft-hpc/bin/yambo\"; do "
+                "if [ -x \"$b\" ]; then echo \"BIN:$b\"; fi; done"
+            )
+            try:
+                wproc = subprocess.run(
+                    ["wsl", "bash", "-c", wsl_cmd],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=15,
+                    creationflags=0x08000000,
+                )
+                if wproc.returncode == 0:
+                    hpc_bins: dict[str, str] = {}
+                    for line in wproc.stdout.splitlines():
+                        if line.startswith("PKGS:"):
+                            wvers = json.loads(line[5:])
+                            for k in still_missing:
+                                wk = k.lower().replace("-", "_")
+                                if wk in wvers:
+                                    info["packages"][k] = f"wsl:{wvers[wk]}"
+                        elif line.startswith("BIN:"):
+                            bpath = line[4:].strip()
+                            bname = bpath.rsplit("/", 1)[-1]
+                            hpc_bins[bname] = f"wsl:{bpath}"
+                    if hpc_bins:
+                        info["hpc_binaries"] = hpc_bins
+            except Exception:
+                pass
     except Exception as e:
         info["engines_error"] = str(e)
     print(json.dumps(info, default=str))
