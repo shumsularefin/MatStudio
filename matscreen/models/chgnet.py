@@ -50,5 +50,21 @@ def capabilities(model_key: str) -> set[str]:
 
 def model_cached(model_key: str) -> bool:
     """Return True if the CHGNet checkpoint is known to be cached locally."""
+    from pathlib import Path
+    from . import load_engines_config
+
     _check_key(model_key)
+    cache_dir = Path.home() / ".cache" / "chgnet"
+    if cache_dir.exists() and any(cache_dir.glob("**/*.tar")):
+        return True
+    matgl_dir = Path.home() / ".cache" / "matgl"
+    if matgl_dir.exists() and any(matgl_dir.glob("CHGNet*")):
+        return True
+    for py in load_engines_config().values():
+        sp = Path(py).resolve().parent.parent / "Lib" / "site-packages" / "chgnet" / "pretrained"
+        sp_nix = Path(py).resolve().parent.parent / "lib"
+        if sp.exists() and any(sp.glob("**/*.pth.tar")):
+            return True
+        if sp_nix.exists() and any(sp_nix.glob("python*/site-packages/chgnet/pretrained/**/*.pth.tar")):
+            return True
     return False

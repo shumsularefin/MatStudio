@@ -20,7 +20,7 @@ class TestPriority5To8Bridges(unittest.TestCase):
             p2 = phonon_thermal.export_alamode_in(si, tmp)
             self.assertIn("BAND = AUTO", p1.read_text(encoding="utf-8"))
             self.assertIn("&general", p2.read_text(encoding="utf-8"))
-        with self.assertRaises(ImportError):
+        with self.assertRaises((ImportError, ValueError)):
             phonon_thermal.fit_hiphive_fcp([], si)
 
     def test_thermoelectric_optical_bridge_outputs(self):

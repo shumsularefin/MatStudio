@@ -73,7 +73,7 @@ def all_models(refresh: bool = False) -> dict[str, dict]:
     for mod in reg.values():
         meta = mod.BACKEND
         for key, info in (meta.get("models") or {}).items():
-            out[key] = {**info, "backend": meta["id"], "engine": meta.get("engine", "default")}
+            out[key] = {**info, "backend": meta["id"], "engine": info.get("engine") or meta.get("engine", "default")}
     return out
 
 
@@ -98,6 +98,14 @@ def load_engines_config(settings_path: Path | None = None) -> dict[str, str]:
     if not engines.get("default"):
         fallback = data.get("engine_python")
         engines["default"] = str(fallback).strip() if isinstance(fallback, str) and fallback.strip() else sys.executable
+    if not engines.get("py312"):
+        for cand in (
+            Path.home() / "py312-engine" / "Scripts" / "python.exe",
+            Path.home() / "py312-engine" / "bin" / "python",
+        ):
+            if cand.is_file():
+                engines["py312"] = str(cand)
+                break
     return engines
 
 
@@ -108,7 +116,8 @@ def _same_python(path_a: str, path_b: str) -> bool:
 def engine_for(model_key: str, engines_cfg: dict[str, str] | None = None) -> str:
     """Resolve the Python executable path configured for `model_key`'s backend engine."""
     mod = backend_for_model(model_key)
-    tag = str(mod.BACKEND.get("engine") or "default")
+    info = (mod.BACKEND.get("models") or {}).get(model_key) or {}
+    tag = str(info.get("engine") or mod.BACKEND.get("engine") or "default")
     cfg = load_engines_config() if engines_cfg is None else dict(engines_cfg)
     py = cfg.get(tag)
     if py:
@@ -121,7 +130,8 @@ def engine_for(model_key: str, engines_cfg: dict[str, str] | None = None) -> str
 def load_calc(model_key: str, device: str = "cpu", dtype: str = "float64", engines_cfg: dict[str, str] | None = None):
     """Load an ASE calculator in-process when `model_key` uses the current/default engine."""
     mod = backend_for_model(model_key)
-    tag = str(mod.BACKEND.get("engine") or "default")
+    info = (mod.BACKEND.get("models") or {}).get(model_key) or {}
+    tag = str(info.get("engine") or mod.BACKEND.get("engine") or "default")
     if tag != "default":
         py = engine_for(model_key, engines_cfg=engines_cfg)
         if not _same_python(py, sys.executable):

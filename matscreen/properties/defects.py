@@ -91,8 +91,44 @@ def _reducibility_index(o_vac_eV: float | None) -> float | None:
     return round(max(0.0, min(1.0, 1.0 - float(o_vac_eV) / 6.0)), 3)
 
 
+def _enumerate_vacancy_sites(supercell, ordered_els: list[str]) -> tuple[list[tuple[str, int]], str]:
+    """Enumerate symmetry-inequivalent vacancy sites per species using VacancyGenerator when available."""
+    symbols = supercell.get_chemical_symbols()
+    try:
+        from pymatgen.analysis.defects.generators import VacancyGenerator
+        from pymatgen.io.ase import AseAtomsAdaptor
+
+        st = AseAtomsAdaptor.get_structure(supercell)
+        gen = VacancyGenerator()
+        by_el: dict[str, list[int]] = {el: [] for el in ordered_els}
+        seen_idx: set[int] = set()
+        for vac in gen.generate(st):
+            el = vac.site.specie.symbol
+            idx = getattr(vac, "defect_site_index", None)
+            if idx is None:
+                continue
+            idx_int = int(idx)
+            if not (0 <= idx_int < len(symbols)) or symbols[idx_int] != el:
+                continue
+            if idx_int not in seen_idx and el in by_el:
+                seen_idx.add(idx_int)
+                by_el[el].append(idx_int)
+
+        sites: list[tuple[str, int]] = []
+        for el in ordered_els:
+            el_sites = by_el.get(el) or [symbols.index(el)]
+            for idx_int in el_sites:
+                sites.append((el, idx_int))
+        if sites:
+            return sites, "pymatgen.analysis.defects.VacancyGenerator"
+    except Exception:
+        pass
+
+    return [(el, symbols.index(el)) for el in ordered_els], "species-first-site-fallback"
+
+
 def run(ctx) -> dict:
-    """Compute neutral vacancy formation energies for one representative site per element."""
+    """Compute neutral vacancy formation energies across symmetry-inequivalent sites per element."""
     atoms = getattr(ctx, "relaxed", None)
     if atoms is None:
         atoms = getattr(ctx, "atoms", None)
@@ -131,13 +167,13 @@ def run(ctx) -> dict:
         ordered_els = unique_els
 
     mu_map = _get_chemical_potentials(ordered_els, calc, str(model_id), refs_dir)
+    sites, defect_source = _enumerate_vacancy_sites(supercell, ordered_els)
 
     e_vac_by_species: dict[str, float] = {}
-    n_els = max(1, len(ordered_els))
-    for i, el in enumerate(ordered_els):
+    n_sites = max(1, len(sites))
+    for i, (el, site_idx) in enumerate(sites):
         if control:
             control.check()
-        site_idx = symbols.index(el)
         defect = supercell.copy()
         del defect[site_idx]
 
@@ -157,10 +193,11 @@ def run(ctx) -> dict:
             defect.calc = calc
             e_defect = float(defect.get_potential_energy())
 
-        e_vac = e_defect - e_pristine + mu_map[el]
-        e_vac_by_species[el] = round(float(e_vac), 3)
+        e_vac = round(float(e_defect - e_pristine + mu_map[el]), 3)
+        if el not in e_vac_by_species or e_vac < e_vac_by_species[el]:
+            e_vac_by_species[el] = e_vac
         if callable(progress):
-            progress(0.15 + 0.85 * ((i + 1) / n_els), stage)
+            progress(0.15 + 0.85 * ((i + 1) / n_sites), stage)
 
     min_e_vac = round(min(e_vac_by_species.values()), 3) if e_vac_by_species else None
     o_vac = e_vac_by_species.get("O")
@@ -178,4 +215,6 @@ def run(ctx) -> dict:
         "O_vac_eV": o_vac,
         "reducibility_index": red_idx,
         "E_vac_by_species": e_vac_by_species,
+        "n_inequivalent_vacancies": len(sites),
+        "defect_source": defect_source,
     }

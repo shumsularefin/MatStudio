@@ -164,18 +164,112 @@ def _slack_kappa_l(at: Any, theta_d: float, gamma: float, t_k: float) -> float:
     return a_gamma * m_avg * (theta_a ** 3) * delta / ((gamma ** 2) * (n_prim ** (2.0 / 3.0)) * t_k)
 
 
-def _try_phono3py(at: Any, get_calc: Any, t_k: float) -> dict | None:
-    """Placeholder hook when phono3py is installed; returns None if unavailable."""
+def _try_phono3py(
+    at: Any,
+    get_calc: Any,
+    t_k: float,
+    *,
+    model_id: str | None = None,
+    max_bte_atoms: int = 4,
+    supercell_matrix: tuple[int, int, int] = (2, 2, 2),
+    mesh_numbers: tuple[int, int, int] = (7, 7, 7),
+    cutoff_pair_distance: float = 4.0,
+    distance: float = 0.03,
+    control: Any = None,
+) -> dict | None:
+    """Compute lattice thermal conductivity via phono3py BTE when available and small enough."""
+    if at is None or len(at) == 0 or len(at) > int(max_bte_atoms):
+        return None
     try:
-        import phono3py  # noqa: F401
+        import math
+        import numpy as np
+        from ase import Atoms
+        from phono3py import Phono3py
+        from phonopy.structure.atoms import PhonopyAtoms
     except ImportError:
         return None
-    # Full phono3py BTE workflow is not wired for arbitrary MLIPs yet; fall back cleanly.
-    return None
+
+    if get_calc is None:
+        return None
+
+    try:
+        if callable(get_calc):
+            try:
+                calc = get_calc(model_id)
+            except TypeError:
+                calc = get_calc()
+        else:
+            calc = get_calc
+        if calc is None:
+            return None
+
+        ph_atoms = PhonopyAtoms(
+            symbols=at.get_chemical_symbols(),
+            cell=at.cell.array,
+            scaled_positions=at.get_scaled_positions(),
+        )
+        ph3 = Phono3py(
+            ph_atoms,
+            supercell_matrix=list(supercell_matrix),
+            primitive_matrix="auto",
+            log_level=0,
+        )
+        ph3.generate_displacements(
+            distance=float(distance),
+            cutoff_pair_distance=float(cutoff_pair_distance),
+        )
+        scells = ph3.supercells_with_displacements
+        if not scells:
+            return None
+
+        n_sc = len(ph3.supercell)
+        forces: list[Any] = []
+        for sc in scells:
+            if control is not None and getattr(control, "stopped", False):
+                return None
+            if sc is None:
+                forces.append(np.zeros((n_sc, 3), dtype=float))
+                continue
+            sc_atoms = Atoms(
+                symbols=sc.symbols,
+                cell=sc.cell,
+                scaled_positions=sc.scaled_positions,
+                pbc=True,
+            )
+            sc_atoms.calc = calc
+            forces.append(np.asarray(sc_atoms.get_forces(), dtype=float))
+
+        ph3.forces = np.asarray(forces, dtype=float)
+        ph3.produce_fc2()
+        ph3.produce_fc3()
+        ph3.mesh_numbers = list(mesh_numbers)
+        ph3.init_phph_interaction()
+        ph3.run_thermal_conductivity(temperatures=[max(1.0, float(t_k))])
+
+        tc = getattr(ph3, "thermal_conductivity", None)
+        kappa_raw = getattr(tc, "kappa", None) if tc is not None else None
+        if kappa_raw is None:
+            return None
+        kappa_arr = np.asarray(kappa_raw, dtype=float)
+        if kappa_arr.size < 6:
+            return None
+        diag = kappa_arr.reshape(-1, 6)[0, :3]
+        finite = diag[np.isfinite(diag) & (diag > 0.0)]
+        if finite.size == 0:
+            return None
+        kappa_l = float(np.mean(finite))
+        if not math.isfinite(kappa_l) or kappa_l <= 0.0:
+            return None
+        return {
+            "kappa_L_W_mK": round(kappa_l, 3),
+            "kappa_L_source": "phono3py-BTE",
+        }
+    except Exception:
+        return None
 
 
 def run(ctx) -> dict:
-    """Compute alpha_V, Cp, and Slack kappa_L for a relaxed 3D crystal."""
+    """Compute alpha_V, Cp, and kappa_L (phono3py BTE when enabled/small, else Slack/Debye)."""
     at = getattr(ctx, "relaxed", None) or getattr(ctx, "atoms", None)
     if at is None:
         return {}
@@ -190,19 +284,33 @@ def run(ctx) -> dict:
     row = getattr(ctx, "row", None) or {}
     warnings = getattr(ctx, "warnings", None)
     progress = getattr(ctx, "progress", None)
+    control = getattr(ctx, "control", None)
 
     stage = f"{model_id} thermal" if model_id else "thermal"
     if callable(progress):
         progress(0.1, stage)
 
     calc_fn = getattr(ctx, "calc", None)
-    ph3 = _try_phono3py(at, calc_fn, t_k) if callable(calc_fn) else None
-    if ph3 is not None:
-        return ph3
-
-    if isinstance(warnings, list):
-        prefix = f"{model_id}: " if model_id else ""
-        warnings.append(f"{prefix}κ_L is a Slack/Debye estimate (not full BTE/phono3py)")
+    phono3py_bte = params.get("phono3py_bte", cfg.get("phono3py_bte"))
+    default_max = 8 if phono3py_bte is True else 4
+    max_bte_atoms = int(params.get("max_bte_atoms", cfg.get("max_bte_atoms", default_max)))
+    bte_enabled = (
+        phono3py_bte is not False
+        and (phono3py_bte is True or len(at) <= 4)
+        and len(at) <= max_bte_atoms
+    )
+    ph3 = (
+        _try_phono3py(
+            at,
+            calc_fn,
+            t_k,
+            model_id=model_id,
+            max_bte_atoms=max_bte_atoms,
+            control=control,
+        )
+        if (bte_enabled and callable(calc_fn))
+        else None
+    )
 
     b_gpa = row.get("B_GPa") or row.get("B_VRH_GPa") or row.get("elastic_B_GPa")
     g_gpa = row.get("G_GPa") or row.get("G_VRH_GPa") or row.get("elastic_G_GPa")
@@ -223,13 +331,17 @@ def run(ctx) -> dict:
         if callable(progress):
             progress(0.3, stage)
         calc = calc_fn(model_id)
-        vols, engs = _quick_eos_points(at, calc, control=getattr(ctx, "control", None))
+        vols, engs = _quick_eos_points(at, calc, control=control)
         if len(vols) >= 4:
             b_fit, bp = _fit_birch_murnaghan(vols, engs)
             if b_gpa is None or float(b_gpa) <= 0:
                 b_gpa = b_fit
 
     if b_gpa is None or float(b_gpa) <= 0:
+        if ph3 is not None:
+            if callable(progress):
+                progress(1.0, stage)
+            return ph3
         if isinstance(warnings, list):
             warnings.append("thermal: could not determine positive bulk modulus")
         return {}
@@ -254,7 +366,19 @@ def run(ctx) -> dict:
     v_mol = (float(at.get_volume()) / len(at)) * 1e-30 * _N_AVO
     alpha_v = (gamma * cv) / (b_gpa * 1e9 * v_mol)
     cp = cv * (1.0 + gamma * alpha_v * t_k)
-    kappa_l = _slack_kappa_l(at, theta_d, gamma, t_k)
+
+    if ph3 is not None:
+        kappa_l = float(ph3["kappa_L_W_mK"])
+        kappa_source = ph3.get("kappa_L_source", "phono3py-BTE")
+        if isinstance(warnings, list):
+            prefix = f"{model_id}: " if model_id else ""
+            warnings.append(f"{prefix}κ_L computed via phono3py-BTE (3rd-order IFCs); α_V/Cp via EOS+Debye")
+    else:
+        kappa_l = _slack_kappa_l(at, theta_d, gamma, t_k)
+        kappa_source = "Slack/Debye"
+        if isinstance(warnings, list):
+            prefix = f"{model_id}: " if model_id else ""
+            warnings.append(f"{prefix}κ_L is a Slack/Debye estimate (not full BTE/phono3py)")
 
     if callable(progress):
         progress(1.0, stage)
@@ -263,4 +387,5 @@ def run(ctx) -> dict:
         "alpha_V_1e5_K": round(alpha_v * 1e5, 3),
         "Cp_J_mol_K": round(cp, 3),
         "kappa_L_W_mK": round(kappa_l, 3),
+        "kappa_L_source": kappa_source,
     }

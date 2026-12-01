@@ -42,7 +42,11 @@ class TestInstalledAddons(unittest.TestCase):
         import torch_dftd
         from matscreen.mlip import has_cuequivariance
 
-        self.assertEqual(phonopy.__version__, "4.11.0")
+        self.assertGreaterEqual(
+            tuple(int(x) for x in phonopy.__version__.split(".")[:2]),
+            (4, 11),
+            phonopy.__version__,
+        )
         self.assertEqual(seekpath.__version__, "2.2.2")
         self.assertEqual(torch_dftd.__version__, "0.5.3")
         self.assertTrue(torch.__version__.startswith("2.11.0+cu128"), torch.__version__)

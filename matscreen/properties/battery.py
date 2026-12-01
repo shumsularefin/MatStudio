@@ -183,8 +183,21 @@ def _estimate_hop_barrier(
     except Exception:
         neb.interpolate(mic=True)
 
+    # Two-stage VTST CI-NEB: pre-relax band with climb=False, then refine saddle with climb=True.
+    total_steps = max(5, int(neb_steps))
+    pre_steps = max(2, total_steps // 2)
+    ci_steps = max(3, total_steps - pre_steps)
+
+    if control is not None and hasattr(control, "check"):
+        control.check()
     opt = BFGS(neb, logfile=None)
-    opt.run(fmax=0.15, steps=max(5, int(neb_steps)))
+    opt.run(fmax=0.20, steps=pre_steps)
+
+    if control is not None and hasattr(control, "check"):
+        control.check()
+    ci_neb = NEB(images, climb=True, allow_shared_calculator=True)
+    ci_opt = BFGS(ci_neb, logfile=None)
+    ci_opt.run(fmax=0.10, steps=ci_steps)
 
     energies = [float(img.get_potential_energy()) for img in images]
     e_base = min(energies[0], energies[-1])

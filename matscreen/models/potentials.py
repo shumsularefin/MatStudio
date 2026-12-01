@@ -6,38 +6,41 @@ from typing import Any
 BACKEND: dict[str, Any] = {
     "id": "potentials",
     "label": "Additional MLIP checkpoints & custom-trained potential runtimes",
-    "engine": "py312",
+    "engine": "default",
     "models": {
         "m3gnet-mp-2021": {
-            "label": "M3GNet-MP-2021.2.8",
-            "arg": "M3GNet-MP-2021.2.8-PES",
+            "label": "M3GNet (MatGL PES)",
+            "arg": "M3GNet-PES-MatPES-PBE-2025.2",
+            "fallback_arg": "M3GNet-MP-2021.2.8-PES",
             "size": "S",
-            "trained_on": "MPF.2021.2.8 (~187 K PBE/PBE+U steps)",
+            "trained_on": "MatPES PBE / MPF (~187 K–400 K DFT structures)",
             "params": "~227 K",
             "license": "BSD-3-Clause",
-            "engine": "py312",
+            "engine": "default",
             "kind": "Pretrained Checkpoint",
             "download": True,
         },
         "alignn-ff": {
             "label": "ALIGNN-FF",
-            "arg": "alignnff_wt10",
+            "arg": "alignn_ff_mptrj",
+            "fallback_arg": "alignn_ff_matpes_pbe",
             "size": "M",
-            "trained_on": "JARVIS-DFT (~307 K structures)",
+            "trained_on": "MPtrj / JARVIS-DFT (~1.58 M structures)",
             "params": "~4 M",
             "license": "NIST / MIT",
-            "engine": "py312",
+            "engine": "default",
             "kind": "Pretrained Checkpoint",
             "download": True,
         },
         "tensornet-matpes": {
             "label": "TensorNet (MatGL)",
-            "arg": "TensorNet-MatPES-PBE-v2025.1-PES",
+            "arg": "TensorNet-PES-MatPES-PBE-2025.2",
+            "fallback_arg": "TensorNet-MatPES-PBE-v2025.1-PES",
             "size": "M",
             "trained_on": "MatPES PBE / custom DFT",
             "params": "~1 M",
             "license": "BSD-3-Clause",
-            "engine": "py312",
+            "engine": "default",
             "kind": "Neural Architecture / Framework",
             "download": True,
         },
@@ -48,7 +51,7 @@ BACKEND: dict[str, Any] = {
             "trained_on": "User-supplied DFT dataset",
             "params": "varies",
             "license": "MIT",
-            "engine": "default",
+            "engine": "py312",
             "kind": "Neural Architecture / Framework",
             "download": False,
         },
@@ -59,7 +62,7 @@ BACKEND: dict[str, Any] = {
             "trained_on": "User-supplied DFT dataset",
             "params": "varies",
             "license": "MIT",
-            "engine": "default",
+            "engine": "py312",
             "kind": "Neural Architecture / Framework",
             "download": False,
         },
@@ -70,7 +73,7 @@ BACKEND: dict[str, Any] = {
             "trained_on": "User-supplied DFT dataset",
             "params": "varies",
             "license": "LGPL-3.0",
-            "engine": "py312",
+            "engine": "default",
             "kind": "Neural Architecture / Framework",
             "download": False,
         },
@@ -86,7 +89,8 @@ def _check_key(model_key: str) -> None:
 def load_calc(model_key: str, device: str = "cpu", dtype: str = "float64", checkpoint_path: str = ""):
     """Return an ASE calculator for M3GNet, ALIGNN-FF, TensorNet, NequIP, Allegro, or DeePMD."""
     _check_key(model_key)
-    arg = checkpoint_path or BACKEND["models"][model_key]["arg"]
+    spec = BACKEND["models"][model_key]
+    arg = checkpoint_path or spec["arg"]
 
     if model_key in ("m3gnet-mp-2021", "tensornet-matpes"):
         try:
@@ -97,18 +101,44 @@ def load_calc(model_key: str, device: str = "cpu", dtype: str = "float64", check
                 f"matgl is not installed; cannot load {model_key!r}. "
                 "Install with `pip install matgl` in your py312 engine."
             ) from exc
-        pot = matgl.load_model(arg)
+        candidates = [arg]
+        if not checkpoint_path and spec.get("fallback_arg"):
+            candidates.append(spec["fallback_arg"])
+        pot = None
+        last_err: Exception | None = None
+        for cand in candidates:
+            try:
+                pot = matgl.load_model(cand)
+                break
+            except Exception as exc:
+                last_err = exc
+        if pot is None:
+            raise last_err or RuntimeError(f"Failed to load MatGL model {candidates!r}")
         return PESCalculator(pot)
 
     if model_key == "alignn-ff":
+        from pathlib import Path
         try:
-            from alignn.ff.ff import AlignnAtomwiseCalculator, default_path
+            from alignn.ff.ff import AlignnAtomwiseCalculator, default_path, get_figshare_model_ff
         except ImportError as exc:
             raise ImportError(
                 "alignn is not installed; cannot load 'alignn-ff'. "
                 "Install with `pip install alignn` in your py312 engine."
             ) from exc
-        return AlignnAtomwiseCalculator(path=arg or default_path())
+        if checkpoint_path and Path(checkpoint_path).exists():
+            ff_path = str(checkpoint_path)
+        elif arg and Path(arg).exists():
+            ff_path = str(arg)
+        else:
+            cached_mptrj = Path.home() / ".cache" / "atomgptlab" / "alignn_ff" / (arg or "alignn_ff_mptrj")
+            if (cached_mptrj / "best_model.pt").is_file() and (cached_mptrj / "config.json").is_file():
+                ff_path = str(cached_mptrj)
+            else:
+                try:
+                    ff_path = get_figshare_model_ff(model_name=arg) if arg else default_path()
+                except Exception:
+                    ff_path = default_path()
+        return AlignnAtomwiseCalculator(path=ff_path)
 
     if model_key in ("nequip-custom", "allegro-custom"):
         try:
@@ -144,6 +174,19 @@ def capabilities(model_key: str) -> set[str]:
 
 
 def model_cached(model_key: str) -> bool:
-    """Return True if weights are cached locally (custom checkpoints require user path)."""
+    """Return True if pretrained weights are cached locally on disk."""
+    from pathlib import Path
+
     _check_key(model_key)
+    spec = BACKEND["models"][model_key]
+    home = Path.home()
+    if model_key in ("m3gnet-mp-2021", "tensornet-matpes"):
+        matgl_dir = home / ".cache" / "matgl"
+        for name in (spec.get("arg", ""), spec.get("fallback_arg", "")):
+            if name and ((matgl_dir / name).exists() or (matgl_dir / f"models--materialyze--{name}").exists()):
+                return True
+        return False
+    if model_key == "alignn-ff":
+        cache_root = home / ".cache" / "atomgptlab" / "alignn_ff"
+        return any(cache_root.glob("**/best_model.pt")) if cache_root.exists() else False
     return False

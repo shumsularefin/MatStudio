@@ -35,6 +35,10 @@ if "--offline" in sys.argv[1:]:
     if mace_cache.exists():
         shutil.copytree(mace_cache, stage / "models_cache", dirs_exist_ok=True)
         print(f"Bundled offline MACE cache from {mace_cache}")
+    repo_cache = ROOT / "models_cache"
+    if repo_cache.exists():
+        shutil.copytree(repo_cache, stage / "models_cache", dirs_exist_ok=True)
+        print(f"Bundled offline repo model cache from {repo_cache}")
 
 cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
        "--name", "MatScreen Studio", "--icon", str(ROOT / "assets" / "matscreen.ico"),

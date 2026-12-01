@@ -66,12 +66,16 @@ def fit_hiphive_fcp(rattled_frames: list[Any], ideal_atoms, cutoffs: list[float]
         raise ImportError(
             "hiphive is not installed; install with `pip install hiphive` to fit anharmonic force constants."
         ) from exc
+    if not rattled_frames:
+        raise ValueError("fit_hiphive_fcp requires at least one displaced/rattled Atoms structure.")
     cutoffs = cutoffs or [5.0, 3.5]
     cs = ClusterSpace(ideal_atoms, Cutoffs([cutoffs]))
     sc = StructureContainer(cs)
     for frame in rattled_frames:
         sc.add_structure(frame)
     params = sc.get_fit_data()
+    if params is None:
+        raise ValueError("hiphive StructureContainer.get_fit_data() returned no fit matrices.")
     import numpy as np
 
     coef, *_ = np.linalg.lstsq(params[0], params[1], rcond=None)

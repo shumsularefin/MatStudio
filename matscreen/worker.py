@@ -214,6 +214,7 @@ def _probe_engine(py_path: str) -> dict:
 def doctor() -> None:
     """Print JSON environment, package, model-backend, plugin, and source diagnostics."""
     import importlib
+    import subprocess
 
     info = {
         "python": sys.version.split()[0],
@@ -228,7 +229,8 @@ def doctor() -> None:
         "torch_dftd", "e3nn", "chgnet", "sevenn", "mattersim", "orb_models",
         "matgl", "alignn", "cgcnn", "crabnet", "hiphive", "phono3py",
         "BoltzTraP2", "pyprocar", "amset", "catkit", "fairchem",
-        "nequip", "allegro", "deepmd", "hubbardml",
+        "nequip", "allegro", "deepmd", "hubbardml", "pymatgen.analysis.defects",
+        "jarvis", "pet_mad",
     ]:
         try:
             m = importlib.import_module(p)
@@ -279,6 +281,35 @@ def doctor() -> None:
 
         engines_cfg = load_engines_config()
         info["engines"] = {name: _probe_engine(py) for name, py in engines_cfg.items()}
+        for name, eng in info["engines"].items():
+            if name == "default" or not eng.get("available"):
+                continue
+            py_exe = eng["path"]
+            missing = [k for k, v in info["packages"].items() if v is None]
+            if missing:
+                probe_code = (
+                    "import importlib.metadata as im, importlib.util as iu, json, sys; "
+                    "vers = {d.metadata['Name'].lower().replace('-', '_'): d.version for d in im.distributions() if d.metadata.get('Name')}; "
+                    "alias = {'allegro': 'nequip_allegro', 'fairchem': 'fairchem_core'}; "
+                    "print(json.dumps({p: vers.get(alias.get(p.split('.')[0], p.split('.')[0]).lower(), 'installed') for p in json.loads(sys.argv[1]) if iu.find_spec(p.split('.')[0]) is not None}))"
+                )
+                flags = 0x08000000 if sys.platform == "win32" else 0
+                try:
+                    proc = subprocess.run(
+                        [py_exe, "-X", "utf8", "-c", probe_code, json.dumps(missing)],
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=25,
+                        creationflags=flags,
+                    )
+                    if proc.returncode == 0 and proc.stdout.strip():
+                        found = json.loads(proc.stdout.strip().splitlines()[-1])
+                        for k, ver in found.items():
+                            info["packages"][k] = f"{name}:{ver}"
+                except Exception as exc:
+                    info[f"probe_err_{name}"] = f"{type(exc).__name__}: {exc}"
     except Exception as e:
         info["engines_error"] = str(e)
     print(json.dumps(info, default=str))

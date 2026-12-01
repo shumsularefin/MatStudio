@@ -110,17 +110,32 @@ def _load_mattersim(model_key: str, arg: str, device: str, dtype: str):
     return MatterSimCalculator(load_path=arg, device=device)
 
 
+def _call_orb_loader(fn: Any, device: str):
+    try:
+        return fn(device=device, compile=False)
+    except TypeError:
+        return fn(device=device)
+
+
+def _make_orb_calc(orb_res: Any, ORBCalculator: Any, device: str):
+    if isinstance(orb_res, tuple) and len(orb_res) >= 2:
+        return ORBCalculator(orb_res[0], atoms_adapter=orb_res[1], device=device)
+    return ORBCalculator(orb_res, device=device)
+
+
 def _load_orb(model_key: str, arg: str, device: str, dtype: str):
     try:
         from orb_models.forcefield import pretrained
-        from orb_models.forcefield.calculator import ORBCalculator
+        try:
+            from orb_models.forcefield.inference.calculator import ORBCalculator
+        except ImportError:
+            from orb_models.forcefield.calculator import ORBCalculator
     except ImportError as exc:
         raise ImportError(
             f"orb_models is not installed; cannot load {model_key!r}. "
             "Install with `pip install orb-models` in the 'py312' engine."
         ) from exc
-    orbff = pretrained.orb_v2(device=device)
-    return ORBCalculator(orbff, device=device)
+    return _make_orb_calc(_call_orb_loader(pretrained.orb_v2, device), ORBCalculator, device)
 
 
 def _load_uma(model_key: str, arg: str, device: str, dtype: str):
@@ -149,14 +164,17 @@ def _load_pet_mad(model_key: str, arg: str, device: str, dtype: str):
 def _load_orb_v3(model_key: str, arg: str, device: str, dtype: str):
     try:
         from orb_models.forcefield import pretrained
-        from orb_models.forcefield.calculator import ORBCalculator
+        try:
+            from orb_models.forcefield.inference.calculator import ORBCalculator
+        except ImportError:
+            from orb_models.forcefield.calculator import ORBCalculator
     except ImportError as exc:
         raise ImportError(
             f"orb_models is not installed; cannot load {model_key!r}. "
             "Install with `pip install orb-models` in the 'py312' engine."
         ) from exc
     fn = getattr(pretrained, arg, None) or pretrained.orb_v3_conservative_inf_omat
-    return ORBCalculator(fn(device=device), device=device)
+    return _make_orb_calc(_call_orb_loader(fn, device), ORBCalculator, device)
 
 
 def _load_grace(model_key: str, arg: str, device: str, dtype: str):
@@ -196,7 +214,34 @@ def capabilities(model_key: str) -> set[str]:
 
 def model_cached(model_key: str) -> bool:
     """Return True if `model_key` weights are known to be cached locally."""
+    from . import load_engines_config
+
     _check_key(model_key)
+    home = Path.home()
+    if model_key in ("orb-v2", "orb-v3"):
+        cp = home / ".cache" / "cached_path"
+        return cp.exists() and any(p.is_file() and not p.name.endswith(".lock") for p in cp.iterdir())
+    if model_key == "sevennet-0":
+        sd = home / ".cache" / "sevenn"
+        if sd.exists() and any(sd.glob("**/*")):
+            return True
+        for py in load_engines_config().values():
+            sp = Path(py).resolve().parent.parent / "Lib" / "site-packages" / "sevenn" / "pretrained_potentials"
+            if sp.exists() and any(sp.glob("**/*.pth")):
+                return True
+        return False
+    if model_key == "mattersim-v1":
+        md = home / ".cache" / "mattersim"
+        return md.exists() and any(md.glob("**/*"))
+    if model_key == "uma-s-1":
+        hf = home / ".cache" / "huggingface" / "hub"
+        return hf.exists() and any(hf.glob("*facebook*"))
+    if model_key == "pet-mad":
+        local_pm = home / "AppData" / "Local" / "metatensor" / "pet-mad" / "Cache"
+        if local_pm.exists() and any(local_pm.glob("*.pt")):
+            return True
+        hf = home / ".cache" / "huggingface" / "hub"
+        return hf.exists() and any(hf.glob("*pet-mad*"))
     return False
 
 

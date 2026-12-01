@@ -96,24 +96,178 @@ def write_amset_settings(out_dir: str | Path, doping: list[float] | None = None,
     return p
 
 
-def run_boltztrap2_vasprun(vasprun_dir: str | Path, temperatures: list[float] | None = None) -> dict[str, Any]:
-    """Run BoltzTraP2 on a VASP calculation folder if `BoltzTraP2` is installed."""
+def run_boltztrap2_vasprun(
+    vasprun_dir: str | Path,
+    temperatures: list[float] | None = None,
+    enhancement_factor: int = 5,
+) -> dict[str, Any]:
+    """Run BoltzTraP2 Fourier interpolation and Onsager transport on a VASP directory."""
     try:
-        import BoltzTraP2.dft as BTP_dft  # noqa: F401
+        import numpy as np
+        from BoltzTraP2 import bandlib as BTP_bandlib
+        from BoltzTraP2 import dft as BTP_dft
+        from BoltzTraP2 import fite as BTP_fite
+        from BoltzTraP2 import sphere as BTP_sphere
     except ImportError as exc:
         raise ImportError(
             "BoltzTraP2 is not installed; install with `pip install BoltzTraP2` to compute Seebeck & transport."
         ) from exc
+
     data = BTP_dft.DFTData(str(vasprun_dir))
-    return {"loaded": True, "dosweight": float(getattr(data, "dosweight", 2.0)), "temperatures": temperatures or [300.0]}
+    temps = [float(t) for t in (temperatures or [300.0])]
+    tr = np.asarray(temps, dtype=float)
+    dosweight = float(getattr(data, "dosweight", 2.0))
+    fermi = float(getattr(data, "fermi", 0.0))
+
+    n_kpts = len(getattr(data, "kpoints", []))
+    npts = max(n_kpts * int(enhancement_factor), 1000)
+    equivalences = BTP_sphere.get_equivalences(data.atoms, getattr(data, "magmom", None), npts)
+    coeffs = BTP_fite.fitde3D(data, equivalences)
+    lattvec = data.get_lattvec()
+    eband, vvband, _cband = BTP_fite.getBTPbands(equivalences, coeffs, lattvec)
+    epsilon, dos, vvdos, _cdos = BTP_bandlib.BTPDOS(eband, vvband)
+
+    mur = np.asarray([fermi], dtype=float)
+    _n_e, l0, l1, l2, _lm11 = BTP_bandlib.fermiintegrals(
+        epsilon, dos, vvdos, mur=mur, Tr=tr, dosweight=dosweight
+    )
+    sigma, seebeck, kappa_e, _hall = BTP_bandlib.calc_Onsager_coefficients(
+        l0, l1, l2, mur, tr, data.get_volume()
+    )
+
+    def _iso(arr, t_idx: int) -> float:
+        mat = np.asarray(arr[t_idx, 0], dtype=float)
+        if mat.ndim == 2:
+            return float(np.trace(mat) / 3.0)
+        return float(np.mean(mat))
+
+    seebeck_v_k = [_iso(seebeck, i) for i in range(len(temps))]
+    sigma_vals = [_iso(sigma, i) for i in range(len(temps))]
+    kappa_vals = [_iso(kappa_e, i) for i in range(len(temps))]
+
+    return {
+        "loaded": True,
+        "vasprun_dir": str(vasprun_dir),
+        "dosweight": dosweight,
+        "fermi_eV": fermi,
+        "temperatures": temps,
+        "temperatures_K": temps,
+        "seebeck_V_K": seebeck_v_k,
+        "seebeck_uV_K": [val * 1e6 for val in seebeck_v_k],
+        "sigma_over_tau": sigma_vals,
+        "kappa_e_over_tau": kappa_vals,
+    }
 
 
 def load_pyprocar_bands(procar_path: str | Path) -> dict[str, Any]:
-    """Parse PROCAR via `pyprocar` when installed."""
+    """Parse PROCAR via `pyprocar.io.Parser` when installed."""
     try:
-        import pyprocar  # noqa: F401
+        import numpy as np
+        import pyprocar
     except ImportError as exc:
         raise ImportError(
             "pyprocar is not installed; install with `pip install pyprocar` to parse projected bands/DOS."
         ) from exc
-    return {"procar": str(procar_path), "pyprocar_version": getattr(pyprocar, "__version__", "installed")}
+
+    p = Path(procar_path)
+    dirpath = str(p if p.is_dir() else p.parent)
+    try:
+        parser = pyprocar.io.Parser(code="vasp", dirpath=dirpath)
+    except TypeError:
+        parser = pyprocar.io.Parser(code="vasp", dir=dirpath)
+
+    ebs = getattr(parser, "ebs", None)
+    bands = getattr(ebs, "bands", None) if ebs is not None else None
+    bands_arr = np.asarray(bands) if bands is not None else None
+
+    nkpoints = int(
+        getattr(ebs, "nkpoints", bands_arr.shape[0] if bands_arr is not None and bands_arr.ndim >= 2 else 0)
+    )
+    nbands = int(
+        getattr(ebs, "nbands", bands_arr.shape[1] if bands_arr is not None and bands_arr.ndim >= 2 else 0)
+    )
+    nspin = int(
+        getattr(
+            ebs,
+            "nspins",
+            getattr(ebs, "nspin", bands_arr.shape[2] if bands_arr is not None and bands_arr.ndim >= 3 else 1),
+        )
+    )
+    efermi_raw = getattr(ebs, "efermi", None) if ebs is not None else None
+    efermi = float(efermi_raw) if efermi_raw is not None else None
+
+    summary: dict[str, Any] = {
+        "nkpoints": nkpoints,
+        "nbands": nbands,
+        "nspin": nspin,
+        "efermi_eV": efermi,
+    }
+    if bands_arr is not None and bands_arr.size > 0:
+        summary["energy_min_eV"] = float(np.min(bands_arr))
+        summary["energy_max_eV"] = float(np.max(bands_arr))
+
+    return {
+        "procar": str(procar_path),
+        "pyprocar_version": getattr(pyprocar, "__version__", "installed"),
+        "nkpoints": nkpoints,
+        "nbands": nbands,
+        "nspin": nspin,
+        "efermi_eV": efermi,
+        "summary": summary,
+    }
+
+
+def run_amset(vasprun_dir: str | Path, settings_path: str | Path | None = None) -> dict[str, Any]:
+    """Run AMSET scattering and Boltzmann transport via `amset.core.run.Runner.from_vasp`."""
+    try:
+        from amset.core.run import Runner
+    except ImportError as exc:
+        raise ImportError(
+            "amset is not installed; install with `pip install amset` to compute ab-initio scattering transport."
+        ) from exc
+
+    vpath = Path(vasprun_dir)
+    vasprun_file = vpath / "vasprun.xml" if vpath.is_dir() else vpath
+    base_dir = vpath if vpath.is_dir() else vpath.parent
+
+    settings: dict[str, Any] = {}
+    cfg_path: Path | None = Path(settings_path) if settings_path is not None else None
+    if cfg_path is None:
+        for candidate in (base_dir / "amset_settings.yaml", base_dir / "settings.yaml"):
+            if candidate.is_file():
+                cfg_path = candidate
+                break
+
+    if cfg_path is not None:
+        if not cfg_path.is_file():
+            raise FileNotFoundError(f"AMSET settings file not found: {cfg_path}")
+        raw_text = cfg_path.read_text(encoding="utf-8")
+        try:
+            import yaml
+
+            loaded = yaml.safe_load(raw_text)
+        except ImportError:
+            loaded = json.loads(raw_text)
+        if isinstance(loaded, dict):
+            settings = loaded
+
+    runner = Runner.from_vasp(str(vasprun_file), settings=settings)
+    amset_data = runner.run()
+
+    def _to_plain(val: Any) -> Any:
+        if hasattr(val, "tolist"):
+            return val.tolist()
+        return val
+
+    return {
+        "vasprun": str(vasprun_file),
+        "settings_path": str(cfg_path) if cfg_path is not None else None,
+        "temperatures": _to_plain(getattr(amset_data, "temperatures", settings.get("temperatures"))),
+        "doping": _to_plain(getattr(amset_data, "doping", settings.get("doping"))),
+        "mobility": _to_plain(getattr(amset_data, "mobility", None)),
+        "seebeck": _to_plain(getattr(amset_data, "seebeck", None)),
+        "conductivity": _to_plain(getattr(amset_data, "conductivity", None)),
+        "electronic_thermal_conductivity": _to_plain(
+            getattr(amset_data, "electronic_thermal_conductivity", None)
+        ),
+    }
