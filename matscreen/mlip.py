@@ -50,10 +50,11 @@ def model_cached(key: str) -> bool:
 
 
 def has_cuequivariance() -> bool:
-    """Return True when NVIDIA cuequivariance CUDA kernels are importable."""
+    """Return True when NVIDIA cuequivariance CUDA kernels (including ops) are usable."""
     try:
         import cuequivariance  # noqa: F401
         import cuequivariance_torch  # noqa: F401
+        import cuequivariance_ops_torch  # noqa: F401
         return True
     except Exception:
         return False
@@ -84,6 +85,7 @@ def select_device_for_atoms(requested_device: str = "auto", natoms: int = 0) -> 
 def load_calc(key: str, device="cpu", dtype="float64"):
     k = (key, device, dtype)
     if k not in _calc_cache:
+        from pathlib import Path
         from mace.calculators import mace_mp
         use_cueq = str(device).startswith("cuda") and has_cuequivariance()
         local_p = _bundled_model_path(MLIP_MODELS[key].get("cache"))
@@ -95,7 +97,7 @@ def load_calc(key: str, device="cpu", dtype="float64"):
                 default_dtype=dtype,
                 enable_cueq=use_cueq,
             )
-        except TypeError:
+        except Exception:
             _calc_cache[k] = mace_mp(model=model_arg, device=device, default_dtype=dtype)
     return _calc_cache[k]
 

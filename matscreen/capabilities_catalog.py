@@ -118,12 +118,12 @@ CAPABILITIES_44: list[dict] = [
        "JARVIS-DFT (~75 K 3D + 2D materials)", "NIST / MIT", "CPU or GPU (py312)",
        "alignn", "matscreen.models.property_models"),
 
-    # 03. Electronic and Magnetic
+    # 03. Electronic and Magnetic & 04. Defects and Stability
     _c(17, "hubbardml", "HubbardML", "03", "Property Prediction Collection",
        "Crystal structure + transition-metal oxidation/site environment", "Hubbard U and V parameters (eV) for DFT+U / VASP",
        "Linear-response DFPT Hubbard U/V datasets (3d oxides)", "MIT", "CPU (lightweight)",
        "hubbardml", "matscreen.properties.hubbard_u"),
-    _c(18, "alignn_defect", "ALIGNN Defect Models", "03", "Property Prediction Collection",
+    _c(18, "alignn_defect", "ALIGNN Defect Models", "04", "Property Prediction Collection",
        "Pristine or defect crystal structure", "Defect formation energy & impurity levels",
        "JARVIS / defect DFT benchmarks", "NIST / MIT", "CPU or GPU (py312)",
        "alignn", "matscreen.properties.defects"),
@@ -184,11 +184,11 @@ CAPABILITIES_44: list[dict] = [
        "Ab initio scattering transport (no ML training)", "Modified BSD", "Multi-core CPU",
        "amset", "matscreen.bridges.thermoelectric_optical"),
 
-    # 07. Catalysis and Batteries
-    _c(32, "vtst", "VTST Tools (ASE / VASP NEB)", "04", "Scientific Calculation Package",
+    # 07. Catalysis and Batteries (plus Category 04 diffusion/defect tools)
+    _c(32, "vtst", "VTST Tools (ASE / VASP NEB)", "07", "Scientific Calculation Package",
        "Initial & final crystal structures (migration path)", "CI-NEB saddle point, ion-hop barrier (eV)",
        "Physics-based NEB (MLIP or VASP VTST)", "MIT / Apache-2.0", "CPU or GPU (MLIP) / HPC (DFT)",
-       "ase", "matscreen.properties.battery"),
+       "ase", "matscreen.bridges.catalysis_battery"),
     _c(33, "pymatgen_defects", "pymatgen-analysis-defects", "04", "Scientific Calculation Package",
        "Relaxed crystal + defect supercells", "Symmetry-inequivalent defect sites, charge-state prep",
        "Crystallographic defect analysis (no ML training)", "BSD-3-Clause", "CPU",
@@ -205,10 +205,10 @@ CAPABILITIES_44: list[dict] = [
        "Slab + adsorbate (*H, *O, *OH, *OOH, *CO)", "Adsorption energy, relaxed surface-adsorbate forces",
        "OC20 (~133 M frames) & OC22 (~9.8 M oxide frames)", "MIT / FAIR License", "CUDA GPU recommended (py312)",
        "fairchem", "matscreen.bridges.catalysis_battery"),
-    _c(37, "jarvis_battery", "JARVIS-Battery", "07", "Property Prediction Collection",
+    _c(37, "jarvis_battery", "JARVIS-Battery", "07", "Workflow / Bridge",
        "Intercalation host / working-ion composition", "Average voltage (V), capacity (mAh/g), volume change",
-       "JARVIS / MP intercalation battery screening rules", "MIT / NIST", "CPU or GPU",
-       "pymatgen", "matscreen.properties.battery"),
+       "ASE + active MLIP topotactic intercalation workflow", "MIT / NIST", "CPU or GPU",
+       "ase", "matscreen.properties.battery"),
 
     # 08. AI Model Studio
     _c(38, "pytorch", "PyTorch", "08", "Neural Architecture / Framework",

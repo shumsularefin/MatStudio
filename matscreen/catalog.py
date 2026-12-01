@@ -378,4 +378,18 @@ PLUGINS_META = {
         },
         "default_in_tiers": ["heavy", "ensemble"],
     },
+    "hubbard_u": {
+        "id": "hubbard_u",
+        "label": "Hubbard U/V parameters (HubbardML / DFT+U)",
+        "group": "Electronic",
+        "needs": ["structure"],
+        "after": ["relax"],
+        "params": {},
+        "outputs": {
+            "hubbard_U_eV": ("Recommended Hubbard U per element", "eV"),
+            "hubbard_U_source": ("Hubbard U source", ""),
+            "hubbard_U_needed": ("Correlated d/f species present", ""),
+        },
+        "default_in_tiers": ["medium", "heavy", "ensemble"],
+    },
 }
