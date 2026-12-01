@@ -222,7 +222,14 @@ def doctor() -> None:
         "cpu_count": os.cpu_count(),
         "packages": {},
     }
-    for p in ["numpy", "scipy", "pandas", "sklearn", "joblib", "ase", "pymatgen", "spglib", "torch", "mace", "psutil", "cuequivariance_torch"]:
+    for p in [
+        "numpy", "scipy", "pandas", "sklearn", "joblib", "ase", "pymatgen", "spglib",
+        "torch", "mace", "psutil", "cuequivariance_torch", "phonopy", "seekpath",
+        "torch_dftd", "e3nn", "chgnet", "sevenn", "mattersim", "orb_models",
+        "matgl", "alignn", "cgcnn", "crabnet", "hiphive", "phono3py",
+        "BoltzTraP2", "pyprocar", "amset", "catkit", "fairchem",
+        "nequip", "allegro", "deepmd", "hubbardml",
+    ]:
         try:
             m = importlib.import_module(p)
             info["packages"][p] = getattr(m, "__version__", "installed")

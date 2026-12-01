@@ -28,6 +28,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import APP_NAME, __version__
 from .applications import APPLICATIONS, GLOBAL_PARAMS
+from .capabilities_catalog import CAPABILITIES_44, CAPABILITY_CATEGORIES
 from .catalog import ALGORITHMS, FAMILIES, MLIP_MODELS, TIERS, TILT_GLAZER, TILT_NAMES
 
 FROZEN = getattr(sys, "frozen", False)
@@ -580,6 +581,7 @@ def meta():
     SETTINGS["examples_dir"] = str(APP_ROOT / "examples" / "structures")
     return {"applications": APPLICATIONS, "global_params": GLOBAL_PARAMS, "tiers": TIERS, "models": MLIP_MODELS,
             "families": FAMILIES, "algorithms": ALGORITHMS, "tilts": TILT_NAMES, "tilt_glazer": TILT_GLAZER,
+            "capability_categories": CAPABILITY_CATEGORIES, "capabilities_44": CAPABILITIES_44,
             "settings": SETTINGS, "system": system_info(), "engine_candidates": find_engine_candidates()}
 
 
