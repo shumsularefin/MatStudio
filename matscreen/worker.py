@@ -84,7 +84,8 @@ def run(run_dir: Path) -> None:
         cfg.setdefault("models", tier["models"])
         for k in ("fmax", "steps", "eos", "rattle", "md"):
             cfg.setdefault(k, tier[k])
-        cfg.setdefault("device", "cpu")
+        from .mlip import resolve_run_device
+        cfg["device"] = resolve_run_device(cfg.get("device", "auto"), log)
         cfg.setdefault("dtype", "float64")
         cfg.setdefault("optimizer", "BFGS")
         log(
@@ -254,9 +255,9 @@ def doctor() -> None:
         info["cuda_vram_gb"] = None
         info["cuequivariance"] = False
     try:
-        from .models import all_models, model_cached
+        from .fetch import model_report
 
-        info["models"] = {k: {**v, "cached": model_cached(k)} for k, v in all_models().items()}
+        info["models"] = model_report()
     except Exception as e:
         info["models_error"] = str(e)
     try:
@@ -389,5 +390,9 @@ if __name__ == "__main__":
         scan(sys.argv[2])
     elif mode == "train":
         train_job(Path(sys.argv[2]))
+    elif mode == "fetch":
+        from .fetch import fetch_main
+
+        fetch_main(sys.argv[2], emit)
     else:
         doctor()

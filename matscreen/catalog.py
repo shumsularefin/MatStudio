@@ -46,6 +46,35 @@ MLIP_MODELS = {
                         "license": "MIT", "cache": "MACE_MPtrj_20229model", "download": True},
 }
 
+# Python package each optional model needs, so the Models page can install it with one click.
+# (import name, pip requirement, note shown to the user)
+MODEL_PACKAGES = {
+    "mace-": ("mace", "mace-torch", ""),
+    "chgnet-0.3": ("chgnet", "chgnet", ""),
+    "sevennet-0": ("sevenn", "sevenn", ""),
+    "mattersim-v1": ("mattersim", "mattersim", ""),
+    "orb-v2": ("orb_models", "orb-models", ""),
+    "orb-v3": ("orb_models", "orb-models", ""),
+    "uma-s-1": ("fairchem", "fairchem-core",
+                "Needs a free HuggingFace account with access to facebook/UMA approved, and `hf auth login` once."),
+    "pet-mad": ("pet_mad", "pet-mad", ""),
+    "grace-2l-omat": ("tensorpotential", "tensorpotential", "Installs TensorFlow (~600 MB)."),
+    "m3gnet-mp-2021": ("matgl", "matgl", ""),
+    "tensornet-matpes": ("matgl", "matgl", ""),
+    "alignn-ff": ("alignn", "alignn", ""),
+}
+
+
+def model_package(key):
+    """Return (import_name, pip_requirement, note) for a model key, or None."""
+    if key in MODEL_PACKAGES:
+        return MODEL_PACKAGES[key]
+    for prefix, v in MODEL_PACKAGES.items():
+        if prefix.endswith("-") and key.startswith(prefix):
+            return v
+    return None
+
+
 TIERS = {
     "lite": {"label": "Lite", "badge": "seconds", "models": [],
              "desc": "Composition-only ML (Random Forest). Band gap, metal/semiconductor/insulator, descriptors. "

@@ -112,12 +112,26 @@
     document.head.appendChild(style);
   }
 
+  // The "seen" flag is kept in settings.json on disk (the browser storage of the app window is not
+  // reliable between launches), with localStorage only as a fallback.
+  function serverSettings() {
+    return (window.Store && window.Store.META && window.Store.META.settings) || {};
+  }
+
   function isTourDone() {
+    const s = serverSettings();
+    if (s.ui && s.ui.tour_done) return true;
     try { return localStorage.getItem(TOUR_KEY) === "1"; } catch (e) { return false; }
   }
 
   function markTourDone() {
     try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) { }
+    const s = serverSettings();
+    s.ui = Object.assign({}, s.ui, { tour_done: true });
+    try {
+      fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ui: { tour_done: true } }) }).catch(() => {});
+    } catch (e) { }
   }
 
   function resetTour() {
@@ -526,8 +540,13 @@
       }
     });
 
+    // Show the tour once, only to brand-new users. Anyone who has already run a screening skips it;
+    // it can always be reopened from the ? button or by pressing "?".
+    const st = serverSettings();
+    const experienced = Array.isArray(st.recent_runs) && st.recent_runs.length > 0;
     if (!isTourDone()) {
-      setTimeout(() => startTour(0), 250);
+      if (experienced) markTourDone();
+      else setTimeout(() => startTour(0), 250);
     }
   }
 

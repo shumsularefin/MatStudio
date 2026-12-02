@@ -42,6 +42,66 @@ else:
     APP_ROOT = PKG_DIR.parent                   # folder that contains the matscreen package
 WEB_DIR = PKG_DIR / "web"
 USER_DIR = Path.home() / ".matscreen"
+# Portable edition: the folder that holds the app plus engine/ (a private Python with all the maths)
+# and models/ (pre-downloaded model weights). The Linux launcher sets MATSCREEN_HOME; the Windows .exe
+# lives in that folder itself.
+PORTABLE_ROOT = Path(os.environ.get("MATSCREEN_HOME") or (Path(sys.executable).resolve().parent if FROZEN else APP_ROOT))
+STABLE_PORT = 47615                             # same port every launch -> the window remembers its state
+
+
+def _runtime_dirs():
+    # new layout keeps everything but the start file in runtime/; older builds had engine/ at the top
+    return (PORTABLE_ROOT / "runtime", PORTABLE_ROOT)
+
+
+def bundled_engine():
+    """Return the private engine Python shipped with the portable edition, or None."""
+    for r in _runtime_dirs():
+        for p in (r / "engine" / "python.exe", r / "engine" / "bin" / "python3", r / "engine" / "bin" / "python"):
+            if p.is_file():
+                return p
+    return None
+
+
+def bundled_models_dir():
+    return next((r / "models" for r in _runtime_dirs() if (r / "models").is_dir()), None)
+
+
+def ensure_shortcuts():
+    """Portable edition, first launch: put a MatScreen Studio shortcut on the Desktop and in the
+    Start menu / applications menu. Done once per folder location, so a deleted shortcut stays deleted."""
+    if not bundled_engine():
+        return
+    target = str(Path(sys.executable).resolve()) if FROZEN else str(PORTABLE_ROOT / "MatScreenStudio")
+    ui = SETTINGS.setdefault("ui", {})
+    if ui.get("shortcut_target") == target or not Path(target).exists():
+        return
+    try:
+        if os.name == "nt":
+            ps = ("$s=New-Object -ComObject WScript.Shell;"
+                  "foreach($d in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'))){"
+                  "$l=$s.CreateShortcut((Join-Path $d 'MatScreen Studio.lnk'));$l.TargetPath=$env:MS_T;"
+                  "$l.WorkingDirectory=(Split-Path $env:MS_T);$l.IconLocation=$env:MS_T+',0';"
+                  "$l.Description='ML screening of inorganic crystals';$l.Save()}")
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], timeout=30,
+                           env=dict(os.environ, MS_T=target), creationflags=0x08000000, capture_output=True)
+        else:
+            icon = PORTABLE_ROOT / "runtime" / "app" / "matscreen.png"
+            entry = ("[Desktop Entry]\nType=Application\nName=MatScreen Studio\n"
+                     "Comment=ML screening of inorganic crystals\n"
+                     f'Exec="{target}"\nIcon={icon}\nTerminal=false\nCategories=Science;Education;\n')
+            apps = Path.home() / ".local" / "share" / "applications"
+            places = [apps] + [d for d in (Path.home() / "Desktop",) if d.is_dir()]
+            for d in places:
+                d.mkdir(parents=True, exist_ok=True)
+                f = d / "matscreen-studio.desktop"
+                f.write_text(entry, encoding="utf-8")
+                f.chmod(0o755)
+                subprocess.run(["gio", "set", str(f), "metadata::trusted", "true"], capture_output=True, timeout=10)
+        ui["shortcut_target"] = target
+        save_settings(SETTINGS)
+    except Exception:
+        pass
 SETTINGS_FILE = USER_DIR / "settings.json"
 WINDOW = None                                   # pywebview window, if any
 
@@ -62,6 +122,9 @@ def find_engine_candidates():
     if not FROZEN:
         c.append(sys.executable)
     home = Path.home()
+    be = bundled_engine()
+    if be:
+        c.insert(0, str(be))
     for p in [home / "mlip-env" / "Scripts" / "python.exe", home / "mlip-env" / "bin" / "python",
               APP_ROOT / "engine" / "Scripts" / "python.exe", APP_ROOT / "engine" / "python.exe",
               APP_ROOT.parent / "engine" / "Scripts" / "python.exe",
@@ -89,13 +152,22 @@ def load_settings():
     s.setdefault("output_dir", default_output_dir())
     s.setdefault("recent_runs", [])
     s.setdefault("theme", "auto")
-    if not s.get("engine_python") or not Path(s["engine_python"]).exists():
+    s.setdefault("ui", {})
+    be = bundled_engine()
+    if be and s.get("engine_choice") != "custom":
+        # the portable edition always uses its own engine unless the user picked another one in Settings
+        s["engine_python"] = str(be)
+        # one engine runs every backend, including the ones written for the separate "py312" engine
+        s["engines"] = {"default": str(be), "py312": str(be)}
+    elif not s.get("engine_python") or not Path(s["engine_python"]).exists():
         cands = find_engine_candidates()
         # prefer an environment that already has mace
         s["engine_python"] = next((c for c in cands if "mlip-env" in c), cands[0] if cands else "")
     engines = s.get("engines")
     if not isinstance(engines, dict):
         engines = {}
+    # forget engines whose Python was deleted (e.g. an old "py312" folder); its models then use the default
+    engines = {k: v for k, v in engines.items() if k == "default" or (isinstance(v, str) and Path(v).exists())}
     if not engines.get("default"):
         engines["default"] = s.get("engine_python") or sys.executable
     s["engines"] = engines
@@ -115,9 +187,22 @@ def engine_cmd(*args):
     return [py, "-u", "-X", "utf8", "-m", "matscreen.worker", *args]
 
 
+def extras_dir():
+    """Writable folder for optional packages installed from the Models page (portable edition)."""
+    return USER_DIR / "extras"
+
+
 def engine_env():
     env = os.environ.copy()
     env["PYTHONPATH"] = str(APP_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    md = bundled_models_dir()
+    if md:
+        env["MATSCREEN_MODELS_DIR"] = str(md)
+    if bundled_engine():
+        # optional models' packages go to a per-user folder so the app folder can stay read-only
+        env["PYTHONUSERBASE"] = str(extras_dir())
+    # the engine reads which Python runs which backend from here (settings.json may be stale)
+    env["MATSCREEN_ENGINES"] = json.dumps(SETTINGS.get("engines") or {})
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONWARNINGS"] = "ignore"
@@ -556,6 +641,7 @@ def open_path(p):
 
 def system_info():
     d = {"app": APP_NAME, "version": __version__, "frozen": FROZEN, "os": sys.platform,
+         "portable": bundled_engine() is not None, "portable_root": str(PORTABLE_ROOT),
          "cpu_count": os.cpu_count(), "python_gui": sys.version.split()[0], "native_window": WINDOW is not None}
     if psutil:
         d["cpu_physical"] = psutil.cpu_count(logical=False)
@@ -618,6 +704,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/meta":
                 return self._send(200, meta())
+            if u.path == "/api/models/downloads":
+                return self._send(200, DOWNLOADS.status())
             if u.path == "/api/status":
                 return self._send(200, {"job": JOB.status(int(q.get("log", 0)), int(q.get("res", 0)), int(q.get("err", 0)))
                                         if JOB else None, "sys": SYSMON.latest,
@@ -689,8 +777,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, run_engine_once(["doctor"], timeout=240))
             if u.path == "/api/install":
                 return self._send(200, install_packages(b.get("packages") or []))
+            if u.path == "/api/models/download":
+                return self._send(200, DOWNLOADS.start(str(b.get("model") or "")))
             if u.path == "/api/settings":
+                if b.get("engine_python") and b["engine_python"] != SETTINGS.get("engine_python"):
+                    be = bundled_engine()
+                    SETTINGS["engine_choice"] = "bundled" if be and Path(b["engine_python"]) == be else "custom"
                 SETTINGS.update({k: v for k, v in b.items() if k in ("engine_python", "output_dir", "theme")})
+                if isinstance(b.get("ui"), dict):
+                    SETTINGS.setdefault("ui", {}).update({str(k): v for k, v in b["ui"].items()
+                                                          if isinstance(v, (bool, int, float, str))})
                 if isinstance(b.get("engines"), dict):
                     merged = dict(SETTINGS.get("engines") or {})
                     for k, v in b["engines"].items():
@@ -744,6 +840,58 @@ class Handler(BaseHTTPRequestHandler):
 INSTALL_LOG = collections.deque(maxlen=400)
 
 
+class Downloads:
+    """One model download at a time, run in the engine (`worker fetch <model>`), progress polled by the UI."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.proc = None
+        self.state = {}             # model -> {"status": running|done|failed, "msg": str, "log": [..]}
+
+    def start(self, model):
+        if not model or not all(c.isalnum() or c in "-_." for c in model):
+            return {"ok": False, "error": "unknown model"}
+        with self.lock:
+            if self.proc and self.proc.poll() is None:
+                return {"ok": False, "error": "another download is still running - please wait for it to finish"}
+            self.state[model] = {"status": "running", "msg": "starting...", "log": []}
+            self.proc = subprocess.Popen(engine_cmd("fetch", model), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                         text=True, encoding="utf-8", errors="replace", env=engine_env(),
+                                         cwd=str(APP_ROOT), creationflags=NO_WINDOW)
+        threading.Thread(target=self._pump, args=(model, self.proc), daemon=True).start()
+        return {"ok": True}
+
+    def _pump(self, model, proc):
+        st = self.state[model]
+        for line in proc.stdout:
+            line = line.rstrip()
+            if not line:
+                continue
+            if line.startswith("@@EV "):
+                try:
+                    ev = json.loads(line[5:])
+                except Exception:
+                    continue
+                if ev.get("type") == "log":
+                    st["msg"] = ev.get("msg", "")
+                elif ev.get("type") == "done":
+                    st["status"] = "done" if ev.get("status") == "completed" else "failed"
+                    st["msg"] = ev.get("msg", st["msg"])
+            else:
+                st["log"] = (st["log"] + [line])[-40:]
+        proc.wait()
+        if st["status"] == "running":
+            st["status"] = "done" if proc.returncode == 0 else "failed"
+            if st["status"] == "failed" and st["log"]:
+                st["msg"] = st["log"][-1]
+
+    def status(self):
+        return {k: {kk: vv for kk, vv in v.items() if kk != "log"} | {"tail": v["log"][-6:]} for k, v in self.state.items()}
+
+
+DOWNLOADS = Downloads()
+
+
 def install_packages(pkgs):
     allowed = {"numpy", "scipy", "pandas", "scikit-learn", "joblib", "ase", "pymatgen", "spglib", "torch",
                "mace-torch", "psutil", "openpyxl"}
@@ -792,13 +940,24 @@ def main(argv=None):
     ap.add_argument("--no-open", action="store_true", help="only start the server (for testing)")
     ap.add_argument("--native-frame", action="store_true", help="use the Windows title bar instead of macOS-style")
     a = ap.parse_args(argv)
-    port = a.port or free_port()
-    serve(port)
+    port = a.port
+    httpd = None
+    if not port:
+        # a fixed port keeps the window's saved state (tour seen, open tab...) between launches;
+        # fall back to any free port if it is busy (e.g. a second copy of the app is open)
+        try:
+            httpd = serve(STABLE_PORT)
+            port = STABLE_PORT
+        except OSError:
+            port = free_port()
+    if httpd is None:
+        serve(port)
     url = f"http://127.0.0.1:{port}/"
     print(f"{APP_NAME} {__version__} running at {url}", flush=True)
     if a.no_open:
         while True:
             time.sleep(3600)
+    threading.Thread(target=ensure_shortcuts, daemon=True).start()
     if not a.browser:
         try:
             import webview

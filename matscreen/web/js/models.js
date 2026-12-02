@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, $$, esc, kv, registerView } = window.Core;
+  const { $, $$, esc, kv, api, toast, registerView } = window.Core;
   const store = window.Store;
   let activeCat = "all";
 
@@ -11,6 +11,75 @@
     if (kind.includes("Collection")) return "running";
     if (kind.includes("Architecture")) return "paused";
     return "idle";
+  }
+
+  let dlState = {};     // model -> {status, msg}
+  let dlTimer = null;
+
+  function modelStatus(k, m) {
+    const dl = dlState[k];
+    if (dl && dl.status === "running") return { cls: "running", txt: "downloading…" };
+    if (m.bundled) return { cls: "completed", txt: "included" };
+    if (m.cached && m.pkg_ok !== false) return { cls: "completed", txt: "downloaded" };
+    if (m.download === false) return { cls: "idle", txt: "bring your own" };
+    return null;
+  }
+
+  function renderModelCards(META, d) {
+    // the engine report lists every backend and which weights are on disk; wait for it
+    if (!d?.models) {
+      return `<div class="card"><div class="card-b"><p class="hint">Checking which models are on this computer… (a few seconds)</p></div></div>`;
+    }
+    const all = d.models;
+    const ready = [], more = [];
+    Object.entries(all).forEach(([k, m]) => (modelStatus(k, m)?.cls === "completed" ? ready : more).push([k, m]));
+    const card = ([k, m]) => {
+      const st = modelStatus(k, m);
+      const dl = dlState[k];
+      const canDl = !st && m.download !== false;
+      const action = canDl
+        ? `<button class="btn sm primary" data-dl="${esc(k)}" title="Downloads this model once; afterwards it works offline">Download</button>`
+        : `<span class="pill ${st.cls}">${esc(st.txt)}</span>`;
+      const msg = dl && dl.msg ? `<p class="hint ${dl.status === "failed" ? "bad" : ""}" style="white-space:normal">${esc(dl.msg)}</p>` : "";
+      return `<div class="card"><div class="card-b"><div class="row"><h2>${esc(m.label || k)}</h2><span class="grow"></span>${action}</div>
+        ${kv([["Type", esc(m.kind || "Pretrained Checkpoint") + (m.backend ? ` · ${esc(m.backend)}` : "")], ["Trained on", esc(m.trained_on || "–")], ["Parameters", esc(m.params || "–")], ["Size class", esc(m.size || "–")], ["Licence", esc(m.license || "–")]])}
+        ${canDl && m.pip && m.pkg_ok === false ? `<p class="hint">Also installs the <span class="mono">${esc(m.pip)}</span> package. Needs internet once.</p>` : ""}
+        ${m.note ? `<p class="hint" style="white-space:normal">${esc(m.note)}</p>` : ""}
+        ${msg}</div></div>`;
+    };
+    let h = `<div class="card"><div class="card-h"><div><h2>Ready to use (${ready.length})</h2><div class="sub">Included with the app or already downloaded. These work offline.</div></div></div></div>`;
+    h += `<div class="grid3">${ready.map(card).join("") || '<p class="hint">Checking the engine…</p>'}</div>`;
+    if (more.length) {
+      h += `<div class="card"><div class="card-h"><div><h2>More models (${more.length})</h2><div class="sub">Click Download once; the model is then stored on this computer and works offline. Only one download runs at a time.</div></div></div></div>`;
+      h += `<div class="grid3">${more.map(card).join("")}</div>`;
+    }
+    return h;
+  }
+
+  async function pollDownloads() {
+    try {
+      dlState = await (await fetch("/api/models/downloads")).json();
+    } catch (e) { return; }
+    const running = Object.values(dlState).some((x) => x.status === "running");
+    if ($("#v-models")?.classList.contains("active")) renderModels();
+    if (running) {
+      dlTimer = setTimeout(pollDownloads, 1200);
+    } else {
+      dlTimer = null;
+      if (Object.keys(dlState).length) store.emit("engine:check", { quiet: true });   // refresh badges
+    }
+  }
+
+  async function startDownload(k) {
+    try {
+      const r = await api("/api/models/download", { model: k });
+      if (!r.ok) { toast("Download not started", r.error || "", "warn", 6000); return; }
+      dlState[k] = { status: "running", msg: "starting…" };
+      renderModels();
+      if (!dlTimer) dlTimer = setTimeout(pollDownloads, 800);
+    } catch (e) {
+      toast("Download failed", e.message, "error", 8000);
+    }
   }
 
   function renderModels() {
@@ -38,18 +107,8 @@
       ${lc ? kv([["Metal/non-metal accuracy", (100 * lc.classification_accuracy).toFixed(1) + " % (5-fold CV)"], ["Gap error (MAE)", lc.gap_MAE_nonmetals_eV.toFixed(2) + " eV"], ["Trees", lc.n_estimators], ["Trained", esc(lc.trained)]]) : ""}
       <p class="hint">Composition-only: two polymorphs of one formula get the same gap.</p></div></div>`;
 
-    Object.entries(META.models).forEach(([k, m]) => {
-      const cached = d?.models?.[k]?.cached;
-      const pillTitle = cached
-        ? "Model weights are cached locally on disk (works offline)."
-        : m.download
-          ? "Not cached on disk yet — automatically downloads (~200 MB) the first time you run a job with this model."
-          : "Model weights not found on disk.";
-      h += `<div class="card"><div class="card-b"><div class="row"><h2>${esc(m.label)}</h2><span class="grow"></span><span class="pill ${cached ? "completed" : "idle"}" title="${esc(pillTitle)}">${cached ? "on disk" : m.download ? "downloads on first use" : "not found"}</span></div>
-        ${kv([["Type", "Pretrained Checkpoint (MACE)"], ["Trained on", esc(m.trained_on)], ["Parameters", esc(m.params)], ["Size class", esc(m.size)], ["Licence", esc(m.license)]])}
-        <p class="hint">Gives energies, forces and stresses (PBE-level quality) for 89 elements. Does not predict band gaps.</p></div></div>`;
-    });
     h += "</div>";
+    h += renderModelCards(META, d);
 
     const cats = META.capability_categories || [];
     const caps = META.capabilities_44 || [];
@@ -91,6 +150,9 @@
     }
 
     $("#models-body").innerHTML = h;
+    $$("#models-body button[data-dl]").forEach((btn) => {
+      btn.onclick = () => startDownload(btn.dataset.dl);
+    });
     $$("#cap-cat-bar button[data-cat]").forEach((btn) => {
       btn.onclick = () => {
         activeCat = btn.dataset.cat;
@@ -113,6 +175,7 @@
     },
     onActivate() {
       renderModels();
+      if (!dlTimer) pollDownloads();
     },
   });
 })();

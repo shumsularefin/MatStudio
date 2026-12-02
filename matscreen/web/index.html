@@ -162,7 +162,7 @@
                       <div class="field"><label>MD steps (2 fs each)</label><input class="input" type="number" id="p-mdn" value="500" step="100"></div>
                     </div>
                     <div class="grid3">
-                      <div class="field"><label>Device</label><select class="input" id="p-dev"><option value="cpu">CPU</option><option value="cuda">GPU (CUDA)</option></select></div>
+                      <div class="field"><label>Run on</label><select class="input" id="p-dev"><option value="auto">Automatic (GPU if this PC has one)</option><option value="cpu">CPU only</option><option value="cuda">NVIDIA GPU</option></select><div class="hint" id="p-dev-hint"></div></div>
                       <div class="field"><label>Precision</label><select class="input" id="p-dtype"><option value="float64">float64 (accurate, for relaxations)</option><option value="float32">float32 (≈2× faster)</option></select></div>
                       <div class="field"><label>CPU threads: <b id="p-thr-v"></b></label><input type="range" id="p-thr" min="1" max="12" value="12"></div>
                     </div>
@@ -359,7 +359,7 @@
           <div class="card"><div class="card-h"><h2>Calculation engine</h2></div><div class="card-b stack">
             <div class="field"><label>Engine Python</label><select class="input mono" id="eng-sel"></select>
               <div class="path-row"><input class="input mono" id="eng-path"><button class="btn" data-pick="file" data-target="eng-path">…</button></div>
-              <div class="hint">On this PC: <code>%USERPROFILE%\mlip-env\Scripts\python.exe</code>. On a new PC run <code>setup_engine.ps1</code> once.</div></div>
+              <div class="hint" id="eng-hint">On this PC: <code>%USERPROFILE%\mlip-env\Scripts\python.exe</code>. On a new PC run <code>setup_engine.ps1</code> once.</div></div>
             <div class="row"><button class="btn primary" id="eng-check">Check engine</button><button class="btn" id="eng-install" disabled>Install missing packages</button></div>
             <div id="eng-out"></div>
           </div></div>

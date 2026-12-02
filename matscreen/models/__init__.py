@@ -89,6 +89,14 @@ def load_engines_config(settings_path: Path | None = None) -> dict[str, str]:
         data = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         pass
+    if settings_path is None and os.environ.get("MATSCREEN_ENGINES"):
+        # set by the GUI for the engine it launched (authoritative, e.g. in the portable edition)
+        try:
+            env_engines = json.loads(os.environ["MATSCREEN_ENGINES"])
+            if isinstance(env_engines, dict) and env_engines:
+                data["engines"] = env_engines
+        except Exception:
+            pass
     raw = data.get("engines")
     engines: dict[str, str] = {}
     if isinstance(raw, dict):

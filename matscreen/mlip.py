@@ -13,6 +13,7 @@ Machine-learned interatomic potentials (MACE foundation models) and the
 from __future__ import annotations
 
 import math
+import os
 import time
 import warnings
 
@@ -34,10 +35,11 @@ def _bundled_model_path(cache_name: str | None):
     from pathlib import Path
     if not cache_name:
         return None
-    for base in (
-        Path.home() / ".cache" / "mace",
-        Path(__file__).resolve().parent.parent / "models_cache",
-    ):
+    bases = [Path.home() / ".cache" / "mace", Path(__file__).resolve().parent.parent / "models_cache"]
+    if os.environ.get("MATSCREEN_MODELS_DIR"):
+        # portable edition: weights shipped next to the app (models/mace/<file>)
+        bases.insert(0, Path(os.environ["MATSCREEN_MODELS_DIR"]) / "mace")
+    for base in bases:
         p = base / cache_name
         if p.exists():
             return p
@@ -47,6 +49,14 @@ def _bundled_model_path(cache_name: str | None):
 def model_cached(key: str) -> bool:
     c = MLIP_MODELS[key].get("cache")
     return _bundled_model_path(c) is not None
+
+
+def model_bundled(key: str) -> bool:
+    """True when the weights ship inside the portable app (not downloaded by the user)."""
+    from pathlib import Path
+    d = os.environ.get("MATSCREEN_MODELS_DIR")
+    c = MLIP_MODELS.get(key, {}).get("cache")
+    return bool(d and c and (Path(d) / "mace" / c).exists())
 
 
 def has_cuequivariance() -> bool:
@@ -80,6 +90,21 @@ def select_device_for_atoms(requested_device: str = "auto", natoms: int = 0) -> 
     except Exception:
         pass
     return "cpu", None
+
+
+def resolve_run_device(requested: str = "auto", log=print) -> str:
+    """Turn the user's choice (auto / cpu / cuda) into a device this PC really has, once per run."""
+    req = str(requested or "auto").lower()
+    if req == "cpu":
+        return "cpu"
+    dev, _ = select_device_for_atoms("cuda" if req.startswith("cuda") else req, 0)
+    if dev == "cpu" and req.startswith("cuda"):
+        log("no NVIDIA GPU found on this PC - running on the CPU instead", "warn")
+    elif dev == "cpu":
+        log("no NVIDIA GPU found - using the CPU")
+    elif req == "auto":
+        log("NVIDIA GPU found - using the GPU")
+    return dev
 
 
 def load_calc(key: str, device="cpu", dtype="float64"):

@@ -36,7 +36,7 @@
     "p-md": "Run a short molecular dynamics trajectory to test thermal stability.",
     "p-mdT": "Target temperature (Kelvin) for the molecular dynamics test.",
     "p-mdn": "Number of 2 fs molecular dynamics steps.",
-    "p-dev": "Run ML potentials on CPU or NVIDIA GPU (CUDA).",
+    "p-dev": "Automatic uses an NVIDIA GPU when this PC has one, otherwise the CPU. Results are the same either way; the GPU is just faster.",
     "p-dtype": "float64 is recommended for accurate forces/relaxations; float32 is ~2x faster.",
     "p-thr": "Number of CPU threads used by PyTorch/OMP.",
     "export-top": "Write VASP POSCAR files for the top-N ranked candidates.",

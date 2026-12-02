@@ -59,3 +59,4 @@ Format: `id | status | branch | merged? | notes`
 - S7-C | done | main | yes | Docs: user manual, methods + citations, license audit (`docs/`)
 - S7-D | done | main | yes | Reproducibility run card + publication export (`reproducibility.py`)
 - S7-R | done | main | yes | Final code + security review (`docs/SECURITY_AND_REVIEW.md` + `/api/file` path-check fix)
+- S7-E | done | claude/app-completeness-model-bundling | no | Single portable Windows/Linux build (`packaging/build_portable.py`): exe on top + runtime/, CPU/GPU "Run on" toggle with safe CPU fallback, first-launch shortcuts, in-app model Download, tour shown once

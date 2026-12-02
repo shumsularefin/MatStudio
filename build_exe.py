@@ -42,7 +42,7 @@ if "--offline" in sys.argv[1:]:
 
 cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
        "--name", "MatScreen Studio", "--icon", str(ROOT / "assets" / "matscreen.ico"),
-       "--add-data", f"{stage}{SEP}engine_src",
+       "--add-data", f"{stage}{SEP}engine_src", "--contents-directory", "runtime",
        "--collect-submodules", "webview", "--hidden-import", "psutil",
        "--paths", str(ROOT), "--hidden-import", "matscreen.app",   # pulls in the stdlib modules app.py needs
        "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "pyi"), "--specpath", str(ROOT / "build"),
