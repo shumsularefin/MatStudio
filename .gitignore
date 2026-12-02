@@ -9,3 +9,6 @@ runs/
 .DS_Store
 Thumbs.db
 models_cache/
+
+# portable builds (share them as GitHub Release files, not in git)
+release/
